@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.23.1 – Auslegerboot im Bild
+
+**Gestaltung** (Codex, PR #34)
+- Das Auslegerboot am Ufer hat jetzt ein eigenes Bild statt der braunen Platzhalter-Zeichnung: Rumpf, seitlicher Schwimmer, zwei Querhölzer. Mit dem Alter wird es dunkler.
+
+**Noch offen:** Der Schwimmer zeigt immer in dieselbe Richtung, nicht unbedingt zum Wasser.
+
 ## 0.23.0 – Auslegerboote
 
 **Neu** (Inselwelt)
