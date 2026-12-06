@@ -23,9 +23,19 @@ pub enum Tool {
     Pot,
     /// Einbaum (seit v0.16): Fischen auf dem Meer.
     Boat,
+    /// Auslegerboot (seit v0.23): große Fahrten mit Familien, Vorräten und
+    /// Tieren. Nur in einer Welt aus mehreren Inseln.
+    Outrigger,
 }
 
-pub const TOOLS: [Tool; 5] = [Tool::Net, Tool::Basket, Tool::Axe, Tool::Pot, Tool::Boat];
+pub const TOOLS: [Tool; 6] = [
+    Tool::Net,
+    Tool::Basket,
+    Tool::Axe,
+    Tool::Pot,
+    Tool::Boat,
+    Tool::Outrigger,
+];
 
 impl Tool {
     pub fn bit(self) -> u8 {
@@ -35,6 +45,7 @@ impl Tool {
             Tool::Axe => 4,
             Tool::Pot => 8,
             Tool::Boat => 16,
+            Tool::Outrigger => 32,
         }
     }
     pub fn name(self) -> &'static str {
@@ -44,6 +55,7 @@ impl Tool {
             Tool::Axe => "Steinbeil",
             Tool::Pot => "Tongefäß",
             Tool::Boat => "Einbaum",
+            Tool::Outrigger => "Auslegerboot",
         }
     }
     /// „ein Netz“, „einen Korb“, „ein Steinbeil“
@@ -54,6 +66,7 @@ impl Tool {
             Tool::Axe => "ein Steinbeil",
             Tool::Pot => "ein Tongefäß",
             Tool::Boat => "einen Einbaum",
+            Tool::Outrigger => "ein Auslegerboot",
         }
     }
     /// „Netze knüpfen“, „Körbe flechten“, „Steinbeile schlagen“
@@ -64,6 +77,7 @@ impl Tool {
             Tool::Axe => "Steinbeile zu schlagen",
             Tool::Pot => "Tongefäße zu brennen",
             Tool::Boat => "Einbäume zu bauen",
+            Tool::Outrigger => "Auslegerboote zu bauen",
         }
     }
 }
@@ -112,6 +126,7 @@ pub(super) fn tools_day(
     news: &mut Vec<PeopleNews>,
 ) {
     // --- Erfinden aus dem Tun ---
+    let many_islands = super::voyages::big_islands(world) >= 2;
     for k in 0..people.list.len() {
         let p = &people.list[k];
         if p.is_child() {
@@ -141,6 +156,17 @@ pub(super) fn tools_day(
                         && super::coastal(world, p.tile as usize) =>
                 {
                     0.002
+                }
+                // Wer andere Inseln gesehen hat und den Einbaum kennt, kommt
+                // beim Bauen oder Fischen an der Küste auf ein größeres Boot.
+                Tool::Outrigger
+                    if many_islands
+                        && p.seen != 0
+                        && p.knows(Tool::Boat)
+                        && matches!(p.activity, Activity::Build | Activity::Fish)
+                        && super::coastal(world, p.tile as usize) =>
+                {
+                    0.001
                 }
                 _ => 0.0,
             }
@@ -179,6 +205,10 @@ pub(super) fn tools_day(
                 ),
                 (Tool::Boat, true) => format!(
                     "{} höhlt bei ({x}, {y}) mit Feuer und Steinbeil einen Baumstamm aus – der erste Einbaum der Insel. Damit fährt man zum Fischen aufs Meer hinaus.",
+                    p.name
+                ),
+                (Tool::Outrigger, true) => format!(
+                    "{} hat bei ({x}, {y}) eine Idee: zwei Stämme, mit Querhölzern verbunden – ein Auslegerboot, das nicht kentert und viele Menschen trägt. Es braucht viel Holz und viele Hände.",
                     p.name
                 ),
                 (t, _) => format!(

@@ -45,6 +45,7 @@ pub use gardens::Garden;
 pub use roles::Role;
 pub use tools::{TOOLS, Tool};
 pub use villages::{Village, village_of};
+pub use voyages::BigBoat;
 
 /// Mindestabstand zwischen zwei bewohnten Lagerplätzen (Felder).
 pub fn camps_spacing() -> i32 {
@@ -422,6 +423,8 @@ pub enum NewsKind {
     FirstHunt,
     /// Menschen fahren zu einer anderen Insel (oder kentern dabei).
     Crossing,
+    /// Ein Auslegerboot ist fertig.
+    BoatBuilt,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
@@ -485,6 +488,9 @@ pub struct People {
     /// Gelungene Überfahrten zu anderen Inseln.
     #[serde(default)]
     pub crossings: u32,
+    /// Auslegerboote am Ufer (seit Format 21).
+    #[serde(default)]
+    pub big_boats: Vec<voyages::BigBoat>,
 }
 
 const FEMALE_NAMES: [&str; 30] = [
@@ -1686,7 +1692,17 @@ fn day(
     tools::tools_day(people, world, now, rng, &mut news);
     hunting::hunting_day(people, animals, world, now, rng, &mut news);
     roles::roles_day(people, now);
-    voyages::voyages_day(people, world, weather, now, rng, &mut s.sight, &mut news);
+    voyages::build_boats(people, world, now, &mut news);
+    voyages::voyages_day(
+        people,
+        world,
+        weather,
+        now,
+        rng,
+        &mut s.sight,
+        animals,
+        &mut news,
+    );
 
     // --- Gefahren durch andere: Wölfe, Feuer ---
     for k in 0..people.list.len() {

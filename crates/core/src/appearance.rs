@@ -741,6 +741,16 @@ pub fn person_state_at(s: &PersonSprite, hour: f32) -> (&'static str, f32) {
     (state, 1.0)
 }
 
+/// Auslegerboote am Ufer (v0.23): Feld und Zustand (1 = neu, 0 = verrottet).
+/// Bild: `boat_outrigger_beached_f0` (gestaltung.md 16.13).
+pub fn big_boats(people: &People) -> Vec<(u32, f32)> {
+    people
+        .big_boats
+        .iter()
+        .map(|b| (b.tile, b.condition))
+        .collect()
+}
+
 /// Tote Menschen: Feld, Aussehen, Blickrichtung (`person_dead_<aussehen>_<richtung>`).
 pub fn person_bodies(people: &People) -> Vec<(u32, u8, &'static str)> {
     people

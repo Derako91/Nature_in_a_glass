@@ -10,8 +10,18 @@
 //! Kindern hinüber. Ohne Not geschieht das selten, aus Neugier. Auf der neuen
 //! Insel kennt man nichts: keine Wasserstelle, keinen Futterplatz. Die Fahrt
 //! selbst ist gefährlich, je weiter, desto mehr.
+//!
+//! Auslegerboote (v0.23): Wer es kann, baut am Lager mit vielen Händen und
+//! viel Holz ein großes Boot. Damit fahren mehrere Familien mit Vorräten und
+//! – wenn es drüben keine gibt – ein paar Kaninchen. Ein Dorf ohne Wald baut
+//! kein Boot mehr. Boote fahren auch zurück: Wer drüben zu wenige ist und
+//! hungert, kehrt heim; wer auf seiner Insel niemanden findet, sucht drüben
+//! einen Partner.
+
+use serde::{Deserialize, Serialize};
 
 use super::{Activity, Cause, NewsKind, People, PeopleNews, Person, PlaceKind, Sex, Tool};
+use crate::animals::Animals;
 use crate::climate::Weather;
 use crate::rng::Rng;
 use crate::world::World;
@@ -32,9 +42,46 @@ const GO_CURIOUS: f32 = 0.002;
 const STAY_BEHIND: usize = 8;
 /// Gefahr zu kentern je Feld offenen Meeres.
 const RISK_PER_TILE: f32 = 0.001;
+/// Im Auslegerboot ist die Fahrt viel sicherer (Faktor).
+const OUTRIGGER_SAFETY: f32 = 0.25;
+/// Holz für ein Auslegerboot (Tageslasten).
+pub const BOAT_WOOD: f32 = 30.0;
+/// So viel Holz über den Feuervorrat hinaus holt man für den Bootsbau.
+pub const BOAT_WOOD_STOCK: f32 = 4.0;
+/// Plätze im Auslegerboot.
+pub const BOAT_SEATS: usize = 10;
+/// Vorräte, die ein Auslegerboot mitnimmt (Rationen).
+const BOAT_CARGO: f32 = 30.0;
+/// So weit darf das Auslegerboot vom Aufbruchsort liegen (Felder).
+const BOAT_REACH: i32 = 8;
+/// So schnell verrottet ein Auslegerboot (Anteil je Tag): etwa 15 Jahre.
+const BOAT_DECAY: f32 = 1.0 / (15.0 * 365.0);
+/// So viele Kaninchen nimmt man mit, wenn es drüben keine gibt.
+const RABBITS_ABOARD: f32 = 4.0;
+
+/// Ein Auslegerboot, das am Ufer liegt.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct BigBoat {
+    /// Ufer, an dem es liegt.
+    pub tile: u32,
+    pub built_hours: u64,
+    /// 1 = neu, 0 = verrottet.
+    pub condition: f32,
+}
+
+/// Warum ein Boot ablegt.
+#[derive(Clone, Copy, PartialEq)]
+enum Why {
+    /// Eine oder mehrere Familien suchen neues Land.
+    Settle,
+    /// Wenige, die drüben nicht zurechtkommen, kehren heim.
+    Return,
+    /// Allein auf der Suche nach einem Partner.
+    Partner,
+}
 
 /// Inseln, die groß genug zum Ansteuern sind (feste Reihenfolge).
-fn big_islands(world: &World) -> usize {
+pub(super) fn big_islands(world: &World) -> usize {
     world
         .islands
         .iter()
@@ -145,6 +192,7 @@ fn names(list: &[String]) -> String {
 }
 
 /// Ein Tag: Land sehen, aufbrechen, übersetzen.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn voyages_day(
     people: &mut People,
     world: &World,
@@ -152,6 +200,7 @@ pub(super) fn voyages_day(
     now: u64,
     rng: &mut Rng,
     sight: &mut Sight,
+    animals: &mut Animals,
     news: &mut Vec<PeopleNews>,
 ) {
     // Auf einer einzelnen Insel gibt es nichts zu sehen – und keinen Zufall
@@ -206,7 +255,7 @@ pub(super) fn voyages_day(
         }
     }
 
-    // --- Aufbruch ---
+    // --- Aufbruch: Familien suchen neues Land ---
     let mut gone: Vec<u32> = Vec::new();
     for k in 0..people.list.len() {
         let p = &people.list[k];
@@ -248,11 +297,7 @@ pub(super) fn voyages_day(
             None => p.hunger > 0.4,
         };
         // Eine kleine Gruppe lässt man nicht zurück: Es müssen genug bleiben.
-        let staying = people
-            .list
-            .iter()
-            .filter(|q| island_id(world, q.tile as usize) == Some(home))
-            .count();
+        let staying = on_island(people, world, home);
         if staying < STAY_BEHIND + 2 {
             continue;
         }
@@ -265,103 +310,516 @@ pub(super) fn voyages_day(
         let target = view
             .iter()
             .filter(|v| people.list[k].seen & bit(v.0) != 0)
-            .min_by_key(|v| {
-                let crowd = people
-                    .list
-                    .iter()
-                    .filter(|q| island_id(world, q.tile as usize) == Some(v.0))
-                    .count();
-                (crowd, v.2, v.0)
-            })
+            .min_by_key(|v| (on_island(people, world, v.0), v.2, v.0))
             .copied();
-        let Some((to_id, landing, dist)) = target else {
+        let Some(target) = target else {
             continue;
         };
-        let (wid, mid) = if people.list[k].sex == Sex::Female {
-            (people.list[k].id, partner)
-        } else {
-            (partner, people.list[k].id)
-        };
-        // Mit: das Paar und Kinder, die noch keine eigenen Wege gehen und in
-        // der Nähe sind.
-        let crew: Vec<usize> = (0..people.list.len())
-            .filter(|&j| {
+        let mut crew = family(people, world, k, pk, tile, &gone);
+        // Mit dem Auslegerboot kommen weitere Familien aus dem Lager mit –
+        // wenn es eng ist und genug zurückbleiben.
+        let boat = boat_near(people, world, home, tile);
+        if let Some(_b) = boat
+            && pressed
+        {
+            let cid = people.list[k].camp;
+            for j in 0..people.list.len() {
                 let q = &people.list[j];
-                j == k
-                    || j == pk
-                    || (q.is_child()
-                        && (q.mother == wid || q.father == mid)
-                        && super::cheb(world, q.tile, tile) <= 2)
-            })
-            .collect();
-        let crew_names: Vec<String> = crew
-            .iter()
-            .filter(|&&j| !people.list[j].is_child())
-            .map(|&j| people.list[j].name.clone())
-            .collect();
-        let kids = crew.len() - crew_names.len();
-        let from_name = island_name(world, home);
-        let to_name = island_name(world, to_id);
-        let first = people.reached & bit(to_id) == 0;
-        let who = names(&crew_names);
-        let with_kids = match kids {
-            0 => String::new(),
-            1 => " mit ihrem Kind".to_string(),
-            n => format!(" mit ihren {n} Kindern"),
-        };
+                if crew.contains(&j)
+                    || gone.contains(&q.id)
+                    || q.is_child()
+                    || q.partner == 0
+                    || q.camp != cid
+                    || cid == 0
+                    || !super::camps::free(q)
+                    || q.settle != 0
+                {
+                    continue;
+                }
+                let Some(qk) = people
+                    .list
+                    .iter()
+                    .position(|r| r.id == q.partner && r.camp == cid && super::camps::free(r))
+                else {
+                    continue;
+                };
+                if crew.contains(&qk) {
+                    continue;
+                }
+                let more = family(people, world, j, qk, q.tile, &gone);
+                if crew.len() + more.len() > BOAT_SEATS
+                    || staying - crew.len() - more.len() < STAY_BEHIND
+                {
+                    continue;
+                }
+                crew.extend(more);
+            }
+        }
         for &j in &crew {
             gone.push(people.list[j].id);
         }
-        // Die Fahrt: Je weiter, desto gefährlicher.
-        if rng.chance(RISK_PER_TILE * dist as f32) {
-            for &j in &crew {
-                let q = &mut people.list[j];
-                q.health = 0.0;
-                q.harm = Some(Cause::Drowned);
-                q.note(
-                    now,
-                    format!("Kentert auf der Überfahrt von {from_name} nach {to_name}."),
-                );
-            }
-            news.push(PeopleNews {
-                kind: NewsKind::Crossing,
-                tile,
-                text: format!(
-                    "{who}{with_kids} wollen mit dem Einbaum nach {to_name} übersetzen – das Boot kentert auf offenem Meer, niemand kommt an."
-                ),
-            });
+        sail(
+            people,
+            animals,
+            world,
+            &crew,
+            home,
+            target,
+            boat,
+            Why::Settle,
+            now,
+            rng,
+            news,
+        );
+    }
+
+    // --- Heimkehr: zu wenige drüben, und sie hungern ---
+    for k in 0..people.list.len() {
+        let p = &people.list[k];
+        if gone.contains(&p.id)
+            || p.is_child()
+            || p.hunger <= 0.5
+            || !super::coastal(world, p.tile as usize)
+        {
             continue;
         }
-        let (x, y) = world.xy(landing as usize);
-        for &j in &crew {
-            let q = &mut people.list[j];
-            land(q, world, landing, to_id, now / 24);
-            if !q.is_child() {
-                q.note(
-                    now,
-                    format!(
-                        "Fährt mit dem Einbaum von {from_name} hinüber nach {to_name} und landet bei ({x}, {y})."
-                    ),
-                );
-            }
-        }
-        let text = if first {
-            format!(
-                "Zum ersten Mal betreten Menschen {to_name}: {who}{with_kids} setzen mit dem Einbaum von {from_name} über und landen bei ({x}, {y})."
-            )
-        } else {
-            format!(
-                "{who}{with_kids} fahren mit dem Einbaum von {from_name} nach {to_name} hinüber und landen bei ({x}, {y})."
-            )
+        let Some(home) = island_id(world, p.tile as usize) else {
+            continue;
         };
-        people.reached |= bit(to_id);
-        people.crossings += 1;
+        let tile = p.tile;
+        let boat = boat_near(people, world, home, tile);
+        if !p.knows(Tool::Boat) && boat.is_none() {
+            continue;
+        }
+        let here = on_island(people, world, home);
+        if here > 4 || !rng.chance(GO_PRESSED) {
+            continue;
+        }
+        // Zurück dorthin, wo die meisten Menschen leben (und man es gesehen hat)
+        let seen = people.list[k].seen;
+        let target = sight
+            .in_view(tile, home)
+            .into_iter()
+            .filter(|v| seen & bit(v.0) != 0)
+            .map(|v| (on_island(people, world, v.0), v))
+            .filter(|(n, _)| *n > here)
+            .max_by_key(|(n, v)| (*n, std::cmp::Reverse(v.0)))
+            .map(|(_, v)| v);
+        let Some(target) = target else {
+            continue;
+        };
+        // Alle in der Nähe kommen mit.
+        let crew: Vec<usize> = (0..people.list.len())
+            .filter(|&j| {
+                !gone.contains(&people.list[j].id)
+                    && super::cheb(world, people.list[j].tile, tile) <= 3
+            })
+            .take(BOAT_SEATS)
+            .collect();
+        for &j in &crew {
+            gone.push(people.list[j].id);
+        }
+        sail(
+            people,
+            animals,
+            world,
+            &crew,
+            home,
+            target,
+            boat,
+            Why::Return,
+            now,
+            rng,
+            news,
+        );
+    }
+
+    // --- Partner von drüben ---
+    for k in 0..people.list.len() {
+        let p = &people.list[k];
+        if gone.contains(&p.id)
+            || p.is_child()
+            || p.partner != 0
+            || p.age_years() < 18
+            || p.age_years() >= 35
+            || p.injury >= 0.2
+            || p.health <= 0.6
+            || p.settle != 0
+            || !super::coastal(world, p.tile as usize)
+        {
+            continue;
+        }
+        let Some(home) = island_id(world, p.tile as usize) else {
+            continue;
+        };
+        let tile = p.tile;
+        let boat = boat_near(people, world, home, tile);
+        if !p.knows(Tool::Boat) && boat.is_none() {
+            continue;
+        }
+        let sex = p.sex;
+        let free_match =
+            |q: &Person| q.sex != sex && !q.is_child() && q.partner == 0 && q.age_years() < 40;
+        if people
+            .list
+            .iter()
+            .any(|q| free_match(q) && island_id(world, q.tile as usize) == Some(home))
+        {
+            continue;
+        }
+        if !rng.chance(GO_CURIOUS * 2.0) {
+            continue;
+        }
+        let seen = people.list[k].seen;
+        let target = sight
+            .in_view(tile, home)
+            .into_iter()
+            .filter(|v| seen & bit(v.0) != 0)
+            .filter(|v| {
+                people
+                    .list
+                    .iter()
+                    .any(|q| free_match(q) && island_id(world, q.tile as usize) == Some(v.0))
+            })
+            .min_by_key(|v| (v.2, v.0));
+        let Some(target) = target else {
+            continue;
+        };
+        gone.push(people.list[k].id);
+        sail(
+            people,
+            animals,
+            world,
+            &[k],
+            home,
+            target,
+            boat,
+            Why::Partner,
+            now,
+            rng,
+            news,
+        );
+    }
+}
+
+/// Menschen auf einer Insel.
+fn on_island(people: &People, world: &World, id: u32) -> usize {
+    people
+        .list
+        .iter()
+        .filter(|q| island_id(world, q.tile as usize) == Some(id))
+        .count()
+}
+
+/// Ein Paar und die Kinder, die noch keine eigenen Wege gehen und in der Nähe sind.
+fn family(
+    people: &People,
+    world: &World,
+    a: usize,
+    b: usize,
+    tile: u32,
+    gone: &[u32],
+) -> Vec<usize> {
+    let (wid, mid) = if people.list[a].sex == Sex::Female {
+        (people.list[a].id, people.list[b].id)
+    } else {
+        (people.list[b].id, people.list[a].id)
+    };
+    (0..people.list.len())
+        .filter(|&j| {
+            let q = &people.list[j];
+            j == a
+                || j == b
+                || (q.is_child()
+                    && !gone.contains(&q.id)
+                    && (q.mother == wid || q.father == mid)
+                    && super::cheb(world, q.tile, tile) <= 2)
+        })
+        .collect()
+}
+
+/// Ein Auslegerboot am Ufer derselben Insel in Reichweite.
+fn boat_near(people: &People, world: &World, island: u32, tile: u32) -> Option<usize> {
+    people
+        .big_boats
+        .iter()
+        .enumerate()
+        .filter(|(_, b)| {
+            island_id(world, b.tile as usize) == Some(island)
+                && super::cheb(world, b.tile, tile) <= BOAT_REACH
+        })
+        .min_by_key(|(i, b)| (super::cheb(world, b.tile, tile), *i))
+        .map(|(i, _)| i)
+}
+
+/// Die Fahrt selbst: kentern oder ankommen, Vorräte und Tiere an Bord.
+#[allow(clippy::too_many_arguments)]
+fn sail(
+    people: &mut People,
+    animals: &mut Animals,
+    world: &World,
+    crew: &[usize],
+    home: u32,
+    (to_id, landing, dist): (u32, u32, i32),
+    boat: Option<usize>,
+    why: Why,
+    now: u64,
+    rng: &mut Rng,
+    news: &mut Vec<PeopleNews>,
+) {
+    let tile = people.list[crew[0]].tile;
+    let adults: Vec<String> = crew
+        .iter()
+        .filter(|&&j| !people.list[j].is_child())
+        .map(|&j| people.list[j].name.clone())
+        .collect();
+    let kids = crew.len() - adults.len();
+    let from_name = island_name(world, home);
+    let to_name = island_name(world, to_id);
+    let first = people.reached & bit(to_id) == 0;
+    let who = names(&adults);
+    let with_kids = match (kids, adults.len()) {
+        (0, _) => String::new(),
+        (1, 1) => " mit dem Kind".to_string(),
+        (1, _) => " mit einem Kind".to_string(),
+        (n, _) => format!(" mit {n} Kindern"),
+    };
+    let vessel = if boat.is_some() {
+        "dem Auslegerboot"
+    } else {
+        "dem Einbaum"
+    };
+    let risk = RISK_PER_TILE
+        * dist as f32
+        * if boat.is_some() {
+            OUTRIGGER_SAFETY
+        } else {
+            1.0
+        };
+    if rng.chance(risk) {
+        for &j in crew {
+            let q = &mut people.list[j];
+            q.health = 0.0;
+            q.harm = Some(Cause::Drowned);
+            q.note(
+                now,
+                format!("Kentert auf der Überfahrt von {from_name} nach {to_name}."),
+            );
+        }
+        if let Some(b) = boat {
+            people.big_boats.remove(b);
+        }
         news.push(PeopleNews {
             kind: NewsKind::Crossing,
-            tile: landing,
-            text,
+            tile,
+            text: format!(
+                "{who}{with_kids} wollen mit {vessel} nach {to_name} übersetzen – das Boot kentert auf offenem Meer, niemand kommt an."
+            ),
+        });
+        return;
+    }
+    // Vorräte aus dem Lager kommen mit an Bord (nur im Auslegerboot).
+    let mut cargo = 0.0;
+    if boat.is_some() && why == Why::Settle {
+        let cid = people.list[crew[0]].camp;
+        if let Some(c) = people
+            .camps
+            .iter_mut()
+            .find(|c| c.id == cid && !c.abandoned)
+        {
+            cargo = c.store.min(BOAT_CARGO);
+            c.store -= cargo;
+        }
+    }
+    // Kaninchen, wenn es drüben keine gibt (nur im Auslegerboot).
+    let mut rabbits = 0.0;
+    if boat.is_some() && why == Why::Settle {
+        let none_there = (0..world.tiles.len()).all(|i| {
+            animals.rabbits.get(i).copied().unwrap_or(0.0) < 0.5
+                || island_id(world, i) != Some(to_id)
+        });
+        let src = world
+            .neighbors(tile as usize)
+            .chain(std::iter::once(tile as usize))
+            .filter(|&i| animals.rabbits.get(i).copied().unwrap_or(0.0) >= RABBITS_ABOARD + 2.0)
+            .min();
+        if none_there && let Some(i) = src {
+            animals.rabbits[i] -= RABBITS_ABOARD;
+            animals.rabbits[landing as usize] += RABBITS_ABOARD;
+            rabbits = RABBITS_ABOARD;
+        }
+    }
+    let (x, y) = world.xy(landing as usize);
+    let share = cargo / crew.len() as f32;
+    for &j in crew {
+        let q = &mut people.list[j];
+        land(q, world, landing, to_id, now / 24);
+        q.pack = (q.pack + share).min(q.pack_max());
+        if !q.is_child() {
+            let why_text = match why {
+                Why::Settle => "",
+                Why::Return => " Drüben waren es zu wenige, um durchzukommen.",
+                Why::Partner => {
+                    " Auf der eigenen Insel gab es niemanden für ein gemeinsames Leben."
+                }
+            };
+            q.note(
+                now,
+                format!(
+                    "Fährt mit {vessel} von {from_name} hinüber nach {to_name} und landet bei ({x}, {y}).{why_text}"
+                ),
+            );
+        }
+    }
+    if let Some(b) = boat {
+        people.big_boats[b].tile = landing;
+    }
+    let mut extra = String::new();
+    if cargo >= 1.0 {
+        extra.push_str(&format!(
+            " An Bord: Vorräte für {} Tage",
+            (cargo / crew.len() as f32).round().max(1.0)
+        ));
+    }
+    if rabbits > 0.0 {
+        extra.push_str(if cargo >= 1.0 {
+            " und ein paar Kaninchen – die ersten der Insel."
+        } else {
+            " An Bord: ein paar Kaninchen – die ersten der Insel."
+        });
+    } else if cargo >= 1.0 {
+        extra.push('.');
+    }
+    let text = match why {
+        Why::Settle if first => format!(
+            "Zum ersten Mal betreten Menschen {to_name}: {who}{with_kids} setzen mit {vessel} von {from_name} über und landen bei ({x}, {y}).{extra}"
+        ),
+        Why::Settle => format!(
+            "{who}{with_kids} fahren mit {vessel} von {from_name} nach {to_name} hinüber und landen bei ({x}, {y}).{extra}"
+        ),
+        Why::Return => format!(
+            "{who}{with_kids} kehren mit {vessel} von {from_name} nach {to_name} zurück – drüben waren sie zu wenige und hungerten."
+        ),
+        Why::Partner => format!(
+            "{who} fährt mit {vessel} von {from_name} nach {to_name} hinüber – auf der eigenen Insel gab es niemanden für ein gemeinsames Leben."
+        ),
+    };
+    people.reached |= bit(to_id);
+    people.crossings += 1;
+    news.push(PeopleNews {
+        kind: NewsKind::Crossing,
+        tile: landing,
+        text,
+    });
+}
+
+/// Bootsbau am Lager: Wer ein Auslegerboot bauen kann, legt mit anderen Holz
+/// dafür beiseite. Liegt schon ein Boot in der Nähe, baut man keins.
+pub(super) fn build_boats(
+    people: &mut People,
+    world: &World,
+    now: u64,
+    news: &mut Vec<PeopleNews>,
+) {
+    if big_islands(world) < 2 {
+        return;
+    }
+    // Boote verrotten mit der Zeit.
+    for b in &mut people.big_boats {
+        b.condition -= BOAT_DECAY;
+    }
+    people.big_boats.retain(|b| b.condition > 0.0);
+    for ci in 0..people.camps.len() {
+        let c = &people.camps[ci];
+        if c.abandoned {
+            people.camps[ci].boat_project = false;
+            continue;
+        }
+        let (cid, ctile) = (c.id, c.tile);
+        let present: Vec<usize> = (0..people.list.len())
+            .filter(|&k| {
+                people.list[k].camp == cid && super::cheb(world, people.list[k].tile, ctile) <= 1
+            })
+            .collect();
+        let knows = present
+            .iter()
+            .any(|&k| people.list[k].knows(Tool::Outrigger));
+        let shore = shore_near(world, ctile);
+        let island = island_id(world, ctile as usize);
+        let has_boat = island.is_some_and(|id| boat_near(people, world, id, ctile).is_some());
+        let project = knows && shore.is_some() && !has_boat;
+        let camp = &mut people.camps[ci];
+        camp.boat_project = project;
+        if !project {
+            continue;
+        }
+        let hands = present
+            .iter()
+            .filter(|&&k| super::camps::free(&people.list[k]))
+            .count();
+        if hands < 3 {
+            continue;
+        }
+        let spare = (camp.wood - super::camps::FIRE_RESERVE).clamp(0.0, 2.0);
+        if spare <= 0.0 {
+            continue;
+        }
+        camp.wood -= spare;
+        camp.boat_work += spare;
+        if camp.boat_work < BOAT_WOOD {
+            continue;
+        }
+        camp.boat_work = 0.0;
+        camp.boat_project = false;
+        let Some(shore) = shore else { continue };
+        people.big_boats.push(BigBoat {
+            tile: shore,
+            built_hours: now,
+            condition: 1.0,
+        });
+        let builders: Vec<String> = present
+            .iter()
+            .filter(|&&k| super::camps::free(&people.list[k]))
+            .map(|&k| people.list[k].name.clone())
+            .collect();
+        for &k in &present {
+            if super::camps::free(&people.list[k]) {
+                people.list[k].note(now, "Baut mit anderen ein Auslegerboot.".to_string());
+            }
+        }
+        let (x, y) = world.xy(shore as usize);
+        news.push(PeopleNews {
+            kind: NewsKind::BoatBuilt,
+            tile: shore,
+            text: format!(
+                "Am Ufer bei ({x}, {y}) liegt ein neues Auslegerboot – {} haben es aus vielen Stämmen gebaut. Damit können ganze Familien übers Meer fahren.",
+                names(&builders)
+            ),
         });
     }
+}
+
+/// Nächstes Ufer (Landfeld am Meer) bis 4 Felder vom Lager.
+fn shore_near(world: &World, at: u32) -> Option<u32> {
+    let (cx, cy) = world.xy(at as usize);
+    let mut best: Option<(i32, u32)> = None;
+    for dy in -4i32..=4 {
+        for dx in -4i32..=4 {
+            let (x, y) = (cx as i32 + dx, cy as i32 + dy);
+            if x < 0 || y < 0 || x >= world.width as i32 || y >= world.height as i32 {
+                continue;
+            }
+            let i = world.idx(x as u32, y as u32);
+            if !super::standable(world, i) || !super::coastal(world, i) {
+                continue;
+            }
+            let d = dx.abs().max(dy.abs());
+            if best.is_none_or(|b| (d, i as u32) < b) {
+                best = Some((d, i as u32));
+            }
+        }
+    }
+    best.map(|b| b.1)
 }
 
 /// An Land gehen: Die neue Insel ist unbekannt.

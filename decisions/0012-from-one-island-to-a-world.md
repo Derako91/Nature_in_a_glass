@@ -46,3 +46,11 @@ Stand v0.18: eine Insel (wählbar bis 128 × 128 Felder, etwa 14 km²), Menschen
 - Wissen persönlich: `Person.seen` (Bits der Insel-Nummer). Gesehen wird nur vom Ufer, mit Einbaum-Wissen, bei Wind < 0,4.
 - Aufbruch: Paar (Partner ≤ 3 Felder) + nahe Kinder, unter 40, gesund; Druck (Lager über Hüttenplatz, 90 Tage ohne Holz, Hunger bei leerem Vorrat) 1 %/Tag, sonst 0,2 %/Tag; mindestens 8 bleiben zurück. Kentern 0,1 % je Feld.
 - Die Überfahrt ist ein Sprung am selben Tag; das Boot selbst wird (noch) nicht dargestellt. Kein Zufall wird verbraucht, solange es nur eine große Insel gibt – Einzelinsel-Läufe bleiben gleich.
+
+## Nachtrag v0.23.0 – Etappe 2: Auslegerboote
+
+- Neues Werkzeug `Tool::Outrigger` (Bit 32): Erfindung nur in der Inselwelt, mit Einbaum-Wissen, nach einer Sichtung, bei Bauen/Fischen an der Küste (0,1 %/Tag).
+- Bau gehört dem Lager (`Camp.boat_project`, `boat_work`): mit mindestens drei freien Händen werden je Tag bis zu zwei Ladungen Holz oberhalb des Feuervorrats verbaut, bis 30. Das Boot (`People.big_boats`, `BigBoat { tile, built_hours, condition }`) liegt am Ufer, Reichweite zum Lager 8 Felder, Zerfall in 15 Jahren.
+- Überfahrt mit Auslegerboot: bis 10 Plätze (weitere Paare aus dem Lager, mindestens 8 bleiben), Kenterrisiko × 0,25, bis 30 Tagesrationen Vorrat aus dem Lager, 4 Kaninchen auf eine Insel ohne Kaninchen. Das Boot liegt danach am Landeplatz.
+- Rückkehr (Insel ≤ 4 Menschen, Hunger > 0,5) und Partnersuche über das Meer (Ledige 18–34 ohne freie Person des anderen Geschlechts auf der Insel).
+- Weiterhin kein Zufall und kein Bootsbau, solange es nur eine große Insel gibt. Spielstand-Format 21.

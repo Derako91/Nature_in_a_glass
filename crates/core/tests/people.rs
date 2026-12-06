@@ -637,10 +637,9 @@ fn skilled_fishers_build_a_dugout() {
 
 // ---------- v0.20: Überfahrten ----------
 
-/// Wer einen Einbaum bauen kann, sieht von der Küste andere Inseln und fährt
-/// irgendwann mit Partner hinüber – auf einer einzelnen Insel nie.
-#[test]
-fn boat_people_cross_to_another_island() {
+/// Zwei Paare an der Küste der größten Insel, der nächsten Nachbarinsel
+/// zugewandt; alle kennen die Werkzeuge `tools`.
+fn coastal_couples(tools: u8) -> (Simulation, u32) {
     use nig_core::people::Sex;
     use nig_core::world::Shape;
     let mut sim = Simulation::with_shape(2024, 160, 160, Shape::Archipelago);
@@ -704,10 +703,18 @@ fn boat_people_cross_to_another_island() {
         }
     }
     for p in &mut sim.people.list {
-        p.tools = 31;
+        p.tools = tools;
         p.fishing = 0.8;
         p.age_days = p.age_days.min(30 * 365);
     }
+    (sim, home)
+}
+
+/// Wer einen Einbaum bauen kann, sieht von der Küste andere Inseln und fährt
+/// irgendwann mit Partner hinüber – auf einer einzelnen Insel nie.
+#[test]
+fn boat_people_cross_to_another_island() {
+    let (mut sim, home) = coastal_couples(31);
     let mut crossed = false;
     for _ in 0..10 {
         sim.advance_years(1);
@@ -723,7 +730,7 @@ fn boat_people_cross_to_another_island() {
         .iter()
         .find(|e| e.kind == EventKind::Crossing)
         .expect("keine Überfahrt in der Chronik");
-    assert!(ev.message.contains("Einbaum"));
+    assert!(ev.message.contains("Einbaum") || ev.message.contains("Auslegerboot"));
     assert!(sim.people.list.iter().any(|p| p.seen != 0));
     // Wer übergesetzt ist, steht auf einer anderen Insel.
     assert!(
@@ -821,4 +828,56 @@ fn hunters_boats_and_hunted_deer_are_shown() {
             assert!(sim.world.tiles[b as usize].is_ocean());
         }
     }
+}
+
+// ---------- v0.23: Auslegerboote ----------
+
+/// Wer Auslegerboote kennt, sammelt Holz, baut eines am Ufer und fährt damit
+/// samt Vorräten hinüber.
+#[test]
+fn outrigger_is_built_and_used() {
+    let (mut sim, _home) = coastal_couples(63);
+    for _ in 0..15 {
+        sim.advance_years(1);
+        if sim
+            .journal
+            .events
+            .iter()
+            .any(|e| e.kind == EventKind::Crossing && e.message.contains("Auslegerboot"))
+        {
+            break;
+        }
+    }
+    assert!(
+        sim.journal
+            .events
+            .iter()
+            .any(|e| e.kind == EventKind::BoatBuilt),
+        "kein Auslegerboot gebaut"
+    );
+    assert!(
+        sim.journal
+            .events
+            .iter()
+            .any(|e| e.kind == EventKind::Crossing && e.message.contains("Auslegerboot")),
+        "keine Überfahrt mit dem Auslegerboot"
+    );
+    // Das Boot bleibt erhalten, auch nach Speichern und Laden.
+    let n = sim.people.big_boats.len();
+    assert!(n > 0);
+    let back = Simulation::from_json(&sim.to_json()).unwrap();
+    assert_eq!(back.people.big_boats.len(), n);
+}
+
+/// Auf einer einzelnen Insel wird kein Auslegerboot gebaut.
+#[test]
+fn no_outriggers_on_a_single_island() {
+    let sim = settled(7, 40);
+    assert!(sim.people.big_boats.is_empty());
+    assert!(
+        sim.people
+            .list
+            .iter()
+            .all(|p| !p.knows(nig_core::people::Tool::Outrigger))
+    );
 }

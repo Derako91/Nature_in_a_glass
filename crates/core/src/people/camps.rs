@@ -38,7 +38,7 @@ pub const HUT_PEOPLE: usize = 5;
 /// Höchstens so viele Hütten je Lager.
 pub const MAX_HUTS: u8 = 4;
 /// Brennholz, das man als Vorrat hält (Tageslasten).
-const FIRE_RESERVE: f32 = 4.0;
+pub(super) const FIRE_RESERVE: f32 = 4.0;
 /// Eine Tageslast Holz entspricht diesem Anteil eines vollen Waldfeldes.
 pub const WOOD_PER_LOAD: f32 = 0.004;
 /// Holz sucht man bis zu so weit vom Lager (Felder) …
@@ -90,6 +90,12 @@ pub struct Camp {
     /// Tage in Folge, an denen am Lager kein Wasser zu finden ist (seit Format 14).
     #[serde(default)]
     pub dry_days: u16,
+    /// Am Lager wird ein Auslegerboot gebaut (seit Format 21).
+    #[serde(default)]
+    pub boat_project: bool,
+    /// Schon verbautes Holz für das Auslegerboot (Tageslasten).
+    #[serde(default)]
+    pub boat_work: f32,
 }
 
 impl Camp {
@@ -328,6 +334,8 @@ pub(super) fn camp_day(
                 no_wood_days: 0,
                 help_received: 0.0,
                 dry_days: 0,
+                boat_project: false,
+                boat_work: 0.0,
             });
             let text = if first {
                 format!(
@@ -401,7 +409,13 @@ pub(super) fn camp_day(
 
         // Holz holen, wenn es fehlt
         let hut_needed = members > camp.huts as usize * HUT_PEOPLE && camp.huts < MAX_HUTS;
-        let target = FIRE_RESERVE + if hut_needed { HUT_WOOD } else { 0.0 };
+        // Für ein Auslegerboot holt man Holz über den Vorrat hinaus.
+        let boat = if camp.boat_project && !hut_needed {
+            super::voyages::BOAT_WOOD_STOCK
+        } else {
+            0.0
+        };
+        let target = FIRE_RESERVE + boat + if hut_needed { HUT_WOOD } else { 0.0 };
         // Mit Steinbeil schafft man an einem Tag zwei Lasten.
         let workers: Vec<usize> = present
             .iter()
@@ -901,6 +915,8 @@ mod tests {
             no_wood_days: 0,
             help_received: 0.0,
             dry_days: 0,
+            boat_project: false,
+            boat_work: 0.0,
         }
     }
 

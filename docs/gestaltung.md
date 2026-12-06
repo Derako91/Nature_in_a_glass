@@ -592,6 +592,7 @@ Heutige Zeichenreihenfolge je Feld: Seitenwände (in 32-px-Streifen gekachelt, r
 
 000. **Fernansicht für Stil B** (nach dem Spielvergleich `art/nature/fox-ab/lod/`, 18.10.2026): Der Fuchs B ist ab Zoom 8 gut lesbar (bei Zoom 8 schon mit der berechneten Stufe), bei Zoom 4 nicht. Für jedes feine Tier im Stil B bitte eine `@fern`-Fassung (Weltmaß × 2 Bildpunkte, z. B. Fuchs 20 × 12) im selben Stil mit klarer Silhouette – Format in 16.6. Vor dem Einbau mit `--bilder` im Spiel prüfen.
 00. **Neuer Stil nach dem Fuchs-Entwurf** (Entscheidung Dennis, 18.10.2026): Der neue Fuchs-Entwurf (`art/nature/fox-ab/`) ist die verbindliche visuelle Referenz – plastischere Formen, warme natürliche Farben, erkennbare Anatomie, feinere Pixelstrukturen. Die Richtung gilt langfristig für Tiere, Menschen und Landschaft einschließlich Wasser. Codex überarbeitet dieses Dokument danach und prüft die eigenen Auflösungs- und Farbgrenzen (z. B. „höchstens sechs Farben“, Deckkraft-Stufen) – maßgeblich sind Lesbarkeit und die technischen Grenzen in 16.5. **Zuerst nur der Fuchs:** Entwurf als nutzbares Sprite, in Spielgröße und Nahansicht mit dem bisherigen Fuchs vergleichen, Weltmaß (Darstellungsbreite 10) und Fußpunkt beibehalten. Erst nach diesem Vergleich weitere Tiere und Animationen umstellen.
+0d. **Auslegerboot am Ufer** (16.13, seit v0.23.0): `boat_outrigger_beached_f0`, Breite 30, im Spiel bisher brauner Platzhalter.
 0c. **Werkzeuge in der Hand** (17.11, seit v0.13.0): Netz, Korb, Steinbeil als eigene Fassungen von `_fish`, `_gather`/`_eat`, `_build`. 140 Bilder im Codex-Draft `codex/people-tools-style-b`, visuelle Abnahme offen.
 0b. **Gärten** (17.9, seit v0.10.0): Draft mit fünf Zuständen × vier Varianten auf `codex/garden-style-b`, [Prüfpaket](../art/nature/garden-style-b/README.md). Visuelle Abnahme offen; auf `main` bis zur Übernahme weiterhin Platzhalter.
 0a. **Lagerplätze** (17.8, seit v0.8.0): Einzelbild-Draft auf `codex/camp-sprites`: neun Lagerbilder und 40 `_build`-Phasen in `assets/nature/buildings/` und `people/`. Eigenes Gebäudemanifest, Spielvergleich Zoom 4/8/32 und Prüfbögen unter `art/nature/camp-review/`. Gestalterische Abnahme offen; im veröffentlichten Spiel weiterhin bisheriger Stand bis zur Übernahme.
@@ -816,6 +817,13 @@ Antwort auf die Anbindungswünsche aus 17.12 (PR #26):
 **Codex, Einbettung (17.11.2026):** In PR #26 auf v0.22.0 umgesetzt, mit
 Weltmaßen und Ankern. Echte Spielprüfung Zoom 8/32 und Exportprüfung siehe 17.12;
 visuelle Abnahme durch Claude offen.
+
+### 16.13 Auslegerboot am Ufer: Schnittstelle fertig (v0.23.0, Claude)
+
+- **Was:** In der Inselwelt bauen Menschen Auslegerboote (Einbaum-Rumpf mit seitlichem Schwimmer und zwei Querhölzern, groß genug für zehn Leute). Ein fertiges Boot liegt **an Land auf einem Uferfeld** – nach dem Bau am Lagerufer, nach einer Überfahrt am Landeplatz.
+- **Schnittstelle:** `appearance::big_boats(&people) -> Vec<(feld, zustand)>`; `zustand` 1,0 = neu, sinkt in 15 Jahren auf 0 (dann verschwindet das Boot). Der Beobachter dunkelt das Bild mit dem Zustand ab (60 % + 40 % × Zustand).
+- **Bildname:** `boat_outrigger_beached_f0`, Weltmaß-Vorschlag **Breite 30** (doppelte Hirschlänge), Fußpunkt etwas links unterhalb der Feldmitte (−0,1 halbe Feldbreite, +0,3 halbe Feldhöhe), Boot schräg zum Ufer, Schwimmer zur Wasserseite. Bis das Bild da ist, zeichnet der Beobachter einen braunen Platzhalter.
+- **Wunsch für später (noch keine Schnittstelle):** Auslegerboot auf dem Meer mit Insassen während einer Überfahrt. Die Überfahrt ist im Kern bisher ein Sprung am selben Tag; sobald sie Zeit braucht, kommt hier die Schnittstelle dazu.
 
 ## 17. Menschen (v0.6) – Vorgaben für die ersten Bewohner
 

@@ -48,21 +48,65 @@ aktualisiert: 2026-11-22T21:00Z
 id: P1
 titel: "Boote auf gemeinsam genutzten Meerfeldern nicht überlagern"
 agent: claude
-zustand: geplant
-naechster: dennis
+zustand: erledigt
+naechster: keiner
 haengt_ab_von: []
-branch: feature/boote-versatz
-commit: null
-revier: []
-pruefstufe: keine
+branch: main
+commit: 48828c1
+revier: [crates/app/src/view.rs]
+pruefstufe: behauptet
 tests: []
 frage: null
-aktualisiert: 2026-11-22T22:00Z
+aktualisiert: 2026-12-06T18:00Z
 ```
 
-- **Stand:** **noch nicht begonnen**. Vorschlag aus der Historie (Claude, 22.11.2026), mit dem Merge von Dennis freigegeben.
-- Quelle: Historie (17.11.2026), „Problem“: „Auf gemeinsam genutzten Meerfeldern überlagern sich einzelne Boote trotz des kleinen vorgesehenen Versatzes … Platzierungsbeobachtung für Claude“. Der dort genannte nächste Schritt (PR #26 prüfen) ist erledigt – PR #26 wurde am 17.11. gemergt.
-- **Revier:** wird beim Start festgelegt (erster Commit des Pakets).
+- **Stand:** war beim Anlegen des Pakets schon erledigt: v0.22.1 (Commit `48828c1`, 17.11.2026) gibt jedem Einbaum auf einem Meerfeld einen festen Platz (Mitte, dann vorn rechts, hinten links …), beschrieben in `docs/gestaltung.md` 16.12.
+- **Verantwortlich:** Claude · **Tests:** keine eigenen (Darstellung, im Spiel angesehen).
+
+### Verlauf P1
+| Datum | Änderung | Test |
+| --- | --- | --- |
+| 17.11.2026 | Feste Bootsplätze in v0.22.1, Commit `48828c1` | im Spiel angesehen |
+| 06.12.2026 | Paket als erledigt nachgetragen (Claude) | – |
+
+## Paket P2 – Auslegerboote
+
+```yaml devhub-paket
+id: P2
+titel: "Auslegerboote: Bau mit viel Holz, mehrere Familien, Fracht, Rückkehr (v0.23.0)"
+agent: claude
+zustand: in_arbeit
+naechster: claude
+haengt_ab_von: []
+branch: claude/vibrant-meitner-8r0hoc
+commit: null
+revier: [Cargo.toml, Cargo.lock, crates/core/src/people/voyages.rs, crates/core/src/people/tools.rs, crates/core/src/people/camps.rs, crates/core/src/people.rs, crates/core/src/events.rs, crates/core/src/sim.rs, crates/core/src/appearance.rs, crates/core/tests/people.rs, crates/core/tests/simulation.rs, crates/core/tests/zz_voyage.rs, crates/app/src/view.rs, crates/app/src/main.rs, docs/CHANGELOG.md, docs/ROADMAP.md, docs/gestaltung.md, decisions/0012-from-one-island-to-a-world.md, versionsstand.md]
+pruefstufe: getestet
+tests:
+  - befehl: "cargo test --release --workspace -- --test-threads=2"
+    datum: 2026-12-06
+    umgebung: Cloud-Container (Linux)
+    ergebnis: "alle Tests bestanden, darunter neu outrigger_is_built_and_used und no_outriggers_on_a_single_island; fmt und clippy -D warnings sauber"
+    erfolgreich: true
+  - befehl: "SEEDS=<1..7,2024> YEARS=100 cargo test --release -p nig-core --test zz_voyage -- --ignored --nocapture"
+    datum: 2026-12-06
+    umgebung: Cloud-Container (Linux)
+    ergebnis: "Seed 2024: Auslegerboote gebaut, drei Inseln besiedelt, Partnerfahrten; Seed 5: zweite Insel; übrige Seeds ohne Überfahrt (Siedlung zu klein oder keine Sicht)"
+    erfolgreich: true
+frage: null
+aktualisiert: 2026-12-06T18:00Z
+```
+
+- **Problem:** In der Inselwelt gab es nur den Einbaum (ein Paar mit Kindern, kein Gepäck, kein Rückweg).
+- **Funktioniert:** Neues Wissen „Auslegerboot“; Lager baut es mit 30 Ladungen Holz und mindestens drei freien Händen; bis 10 Leute, Vorräte und Kaninchen an Bord, sicherer; Rückkehr kleiner hungernder Siedlungen; Partner von drüben; Zerfall in 15 Jahren; Chronik-Meldungen; Platzhalterbild am Ufer (im Spiel angesehen, Seed 2024 Jahr 51, Feld 73,36). Einzelinsel unverändert (Referenz-Hash gleich). Spielstand-Format 21.
+- **Offen:** Bild `boat_outrigger_beached_f0` für Codex (gestaltung 16.3 Punkt 0d, 16.13); Pflanzen als Fracht; Überfahrt dauert noch keine Zeit.
+- **Nächster Schritt:** Dennis prüft und übernimmt den Branch; danach baut die Release-Pipeline v0.23.0.
+- **Verantwortlich:** Claude → Dennis · **Branch/Commit:** siehe Block · **Tests:** siehe Block.
+
+### Verlauf P2
+| Datum | Änderung | Test |
+| --- | --- | --- |
+| 06.12.2026 | Auslegerboote gebaut (Claude) | Workspace-Tests, Proben 8 Seeds × 100 Jahre |
 
 ## Historie
 
