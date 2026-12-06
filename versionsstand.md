@@ -163,8 +163,8 @@ aktualisiert: 2026-12-06T21:30Z
 id: GB2
 titel: Uferboot nach main führen und Grafikaufgaben mit dem Bestand abgleichen
 agent: codex
-zustand: uebergabe
-naechster: claude
+zustand: erledigt
+naechster: keiner
 haengt_ab_von: [P2]
 branch: codex/graphics-inventory
 commit: d1e34bbb96558128f51018628494a41b6f67846e
@@ -184,7 +184,7 @@ tests:
     ergebnis: "Keine Whitespace-Fehler"
     erfolgreich: true
 frage: null
-aktualisiert: 2026-12-06
+aktualisiert: 2026-12-06T22:00Z
 ```
 
 - **Problem:** PR #33 landete auf Claudes Branch nach dessen Merge nach `main`. Auf geprüftem `main` (`0b361a8`) fehlten die Bootdateien weiterhin. Die Grafikaufgabenliste bezeichnete bereits vorhandene Bilder und Integrationen als fehlend.
@@ -198,6 +198,40 @@ aktualisiert: 2026-12-06
 | Datum | Änderung | Test |
 | --- | --- | --- |
 | 06.12.2026 | Boot-Nachtrag aus PR #33 und Bestandsabgleich in 16.3 | Export und Diff-Prüfung bestanden; Rust- und Spielprüfung offen |
+| 06.12.2026 | Angenommen durch Merge PR #34 (`3f377ef`), Dennis. Claude: fmt/clippy/Workspace-Tests grün, Spielansicht Seed 2024 Jahr 51 Feld 73,36 bei Zoom 4/8/32 – Anker und Größe passen; Schwimmer zeigt hier zur Landseite → Paket P3 | Rust-Tests und Spielansicht (Claude, Cloud) |
+
+## Paket P3 – Auslegerboot zum Wasser ausrichten
+
+```yaml devhub-paket
+id: P3
+titel: "v0.23.1 veröffentlichen; Auslegerboot-Schwimmer zur Wasserseite ausrichten"
+agent: claude
+zustand: geplant
+naechster: claude
+haengt_ab_von: [GB2]
+branch: main
+commit: 784e438f88b7e1c3cbe010ec0e69e9333b00c442
+revier: [Cargo.toml, Cargo.lock, docs/CHANGELOG.md, crates/app/src/view.rs, crates/core/src/appearance.rs, docs/gestaltung.md, versionsstand.md]
+pruefstufe: getestet
+tests:
+  - befehl: "cargo fmt --all --check; cargo clippy --release --all-targets -- -D warnings; cargo test --release --workspace -- --test-threads=2"
+    datum: 2026-12-06
+    umgebung: Cloud-Container (Linux)
+    ergebnis: "alles grün mit Codex' Bootbild auf main (3f377ef)"
+    erfolgreich: true
+frage: null
+aktualisiert: 2026-12-06T22:00Z
+```
+
+- **Funktioniert:** v0.23.1 (Commit `784e438`) bringt Codex' Bild des Auslegerboots ins Spiel; im Spiel angesehen bei Zoom 4/8/32.
+- **Offen:** Der Schwimmer liegt immer auf der hinteren/linken Bildseite, am Testufer also zur Landseite. Für „Schwimmer zum Wasser“ wählt der Beobachter künftig eine Richtung nach dem Wasser-Nachbarn; dafür braucht es eine zweite Bildfassung von Codex (Bildname wird in gestaltung 16.13 festgelegt).
+- **Nächster Schritt:** Claude legt Richtungswahl und Bildnamen fest, Codex zeichnet die zweite Fassung.
+- **Verantwortlich:** Claude · **Branch/Commit:** siehe Block · **Tests:** siehe Block.
+
+### Verlauf P3
+| Datum | Änderung | Test |
+| --- | --- | --- |
+| 06.12.2026 | v0.23.1 veröffentlicht (Claude), Commit `784e438` | fmt/clippy/Workspace-Tests grün |
 
 ## Historie
 
