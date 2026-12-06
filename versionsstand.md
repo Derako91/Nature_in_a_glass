@@ -206,11 +206,11 @@ aktualisiert: 2026-12-06T22:00Z
 id: P3
 titel: "v0.23.1 veröffentlichen; Auslegerboot-Schwimmer zur Wasserseite ausrichten"
 agent: claude
-zustand: geplant
-naechster: claude
+zustand: uebergabe
+naechster: codex
 haengt_ab_von: [GB2]
 branch: main
-commit: 784e438f88b7e1c3cbe010ec0e69e9333b00c442
+commit: 3098d44fd81164fc3d681e9d99daa5a1989b8ff2
 revier: [Cargo.toml, Cargo.lock, docs/CHANGELOG.md, crates/app/src/view.rs, crates/core/src/appearance.rs, docs/gestaltung.md, versionsstand.md]
 pruefstufe: getestet
 tests:
@@ -219,19 +219,26 @@ tests:
     umgebung: Cloud-Container (Linux)
     ergebnis: "alles grün mit Codex' Bootbild auf main (3f377ef)"
     erfolgreich: true
+  - befehl: "cargo test --release --workspace -- --test-threads=2 (neu: outrigger_image_faces_the_water); Bildvergleich compare -metric AE Seed 2024 Jahr 51 Feld 73,36 Zoom 8"
+    datum: 2026-12-06
+    umgebung: Cloud-Container (Linux)
+    ergebnis: "alles grün; ohne neue Fassung pixelgleich zum bisherigen Bild (AE 0)"
+    erfolgreich: true
 frage: null
-aktualisiert: 2026-12-06T22:00Z
+aktualisiert: 2026-12-06T23:00Z
 ```
 
 - **Funktioniert:** v0.23.1 (Commit `784e438`) bringt Codex' Bild des Auslegerboots ins Spiel; im Spiel angesehen bei Zoom 4/8/32.
-- **Offen:** Der Schwimmer liegt immer auf der hinteren/linken Bildseite, am Testufer also zur Landseite. Für „Schwimmer zum Wasser“ wählt der Beobachter künftig eine Richtung nach dem Wasser-Nachbarn; dafür braucht es eine zweite Bildfassung von Codex (Bildname wird in gestaltung 16.13 festgelegt).
-- **Nächster Schritt:** Claude legt Richtungswahl und Bildnamen fest, Codex zeichnet die zweite Fassung.
-- **Verantwortlich:** Claude · **Branch/Commit:** siehe Block · **Tests:** siehe Block.
+- **Funktioniert außerdem:** Das Spiel wählt das Bild nach der Lage des Meeres: Meer im Bild oben → `boat_outrigger_beached_f0`, Meer unten → `boat_outrigger_beached_front_f0` (Commit `3098d44`). Fehlt die zweite Fassung, bleibt das Grundbild (pixelgleich geprüft).
+- **Offen:** Codex zeichnet `boat_outrigger_beached_front_f0` (Schwimmer vorn/rechts, gleiches Licht, Weltmaß 30, mit `@fern`) – Vorgabe in `docs/gestaltung.md` 16.13.
+- **Nächster Schritt:** Codex liefert die Fassung per PR; Claude prüft im Spiel (Seed 2024, Jahr 51, Feld 73,36) und hebt die Version an.
+- **Verantwortlich:** Claude → Codex · **Branch/Commit:** siehe Block · **Tests:** siehe Block.
 
 ### Verlauf P3
 | Datum | Änderung | Test |
 | --- | --- | --- |
 | 06.12.2026 | v0.23.1 veröffentlicht (Claude), Commit `784e438` | fmt/clippy/Workspace-Tests grün |
+| 06.12.2026 | Bildwahl nach Wasserseite, Commit `3098d44`, Übergabe an Codex | Workspace-Tests grün, Bildvergleich AE 0 |
 
 ## Historie
 
