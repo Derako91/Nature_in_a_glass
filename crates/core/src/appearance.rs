@@ -741,14 +741,44 @@ pub fn person_state_at(s: &PersonSprite, hour: f32) -> (&'static str, f32) {
     (state, 1.0)
 }
 
-/// Auslegerboote am Ufer (v0.23): Feld und Zustand (1 = neu, 0 = verrottet).
-/// Bild: `boat_outrigger_beached_f0` (gestaltung.md 16.13).
-pub fn big_boats(people: &People) -> Vec<(u32, f32)> {
+/// Auslegerboote am Ufer (v0.23): Feld, Zustand (1 = neu, 0 = verrottet) und
+/// Bildname (gestaltung.md 16.13). Der Schwimmer gehört zur Wasserseite: Liegt
+/// das Meer im Bild hinter dem Boot (oben), `boat_outrigger_beached_f0`; liegt
+/// es davor (unten), `boat_outrigger_beached_front_f0`.
+pub fn big_boats(people: &People, world: &World) -> Vec<(u32, f32, &'static str)> {
     people
         .big_boats
         .iter()
-        .map(|b| (b.tile, b.condition))
+        .map(|b| (b.tile, b.condition, outrigger_image(b.tile, world)))
         .collect()
+}
+
+/// Bild des Auslegerboots nach der Lage des Meeres. Bildschirm-unten ist im
+/// Isometrie-Bild die Richtung x + y; gezählt werden die Meer-Nachbarn.
+fn outrigger_image(tile: u32, world: &World) -> &'static str {
+    let (x, y) = world.xy(tile as usize);
+    let mut down = 0i32;
+    for dy in -1i32..=1 {
+        for dx in -1i32..=1 {
+            let (nx, ny) = (x as i32 + dx, y as i32 + dy);
+            if (dx, dy) == (0, 0)
+                || nx < 0
+                || ny < 0
+                || nx >= world.width as i32
+                || ny >= world.height as i32
+            {
+                continue;
+            }
+            if world.tiles[world.idx(nx as u32, ny as u32)].is_ocean() {
+                down += dx + dy;
+            }
+        }
+    }
+    if down > 0 {
+        "boat_outrigger_beached_front_f0"
+    } else {
+        "boat_outrigger_beached_f0"
+    }
 }
 
 /// Tote Menschen: Feld, Aussehen, Blickrichtung (`person_dead_<aussehen>_<richtung>`).

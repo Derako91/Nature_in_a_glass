@@ -881,3 +881,55 @@ fn no_outriggers_on_a_single_island() {
             .all(|p| !p.knows(nig_core::people::Tool::Outrigger))
     );
 }
+
+/// Der Schwimmer des Auslegerboots zeigt zum Wasser: Meer im Bild unten
+/// (Richtung x + y) → Fassung „front“, Meer oben → Grundbild.
+#[test]
+fn outrigger_image_faces_the_water() {
+    use nig_core::appearance::big_boats;
+    use nig_core::people::BigBoat;
+    let mut sim = Simulation::new(2024);
+    let w = &sim.world;
+    let ocean = |x: i32, y: i32| {
+        x >= 0
+            && y >= 0
+            && (x as u32) < w.width
+            && (y as u32) < w.height
+            && w.tiles[w.idx(x as u32, y as u32)].is_ocean()
+    };
+    // Uferfelder, an denen Meer nur unten bzw. nur oben liegt
+    let side = |i: usize| {
+        let (x, y) = w.xy(i);
+        let (x, y) = (x as i32, y as i32);
+        let (mut up, mut down) = (false, false);
+        for dy in -1..=1 {
+            for dx in -1..=1 {
+                if ocean(x + dx, y + dy) {
+                    if dx + dy > 0 {
+                        down = true;
+                    } else if dx + dy < 0 {
+                        up = true;
+                    }
+                }
+            }
+        }
+        (up, down)
+    };
+    let land = |i: usize| !w.tiles[i].is_ocean();
+    let front = (0..w.tiles.len())
+        .find(|&i| land(i) && side(i) == (false, true))
+        .unwrap() as u32;
+    let back = (0..w.tiles.len())
+        .find(|&i| land(i) && side(i) == (true, false))
+        .unwrap() as u32;
+    for tile in [front, back] {
+        sim.people.big_boats.push(BigBoat {
+            tile,
+            built_hours: 0,
+            condition: 1.0,
+        });
+    }
+    let shown = big_boats(&sim.people, &sim.world);
+    assert_eq!(shown[0].2, "boat_outrigger_beached_front_f0");
+    assert_eq!(shown[1].2, "boat_outrigger_beached_f0");
+}

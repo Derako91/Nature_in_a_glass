@@ -596,9 +596,9 @@ fn draw_iso_gfx(
         }
     }
     // Auslegerboote am Ufer
-    let mut big_boats_at: Vec<Vec<f32>> = vec![Vec::new(); world.tiles.len()];
-    for (tile, cond) in ap::big_boats(&sim.people) {
-        big_boats_at[tile as usize].push(cond);
+    let mut big_boats_at: Vec<Vec<(f32, &'static str)>> = vec![Vec::new(); world.tiles.len()];
+    for (tile, cond, image) in ap::big_boats(&sim.people, world) {
+        big_boats_at[tile as usize].push((cond, image));
     }
     // Gärten: Zustand je Feld
     let mut garden_at: Vec<Option<&'static str>> = vec![None; world.tiles.len()];
@@ -852,7 +852,7 @@ fn draw_iso_gfx(
                 Person(&'b ap::PersonSprite),
                 Body(u8, &'static str),
                 /// Auslegerboot am Ufer (Zustand)
-                BigBoat(f32),
+                BigBoat(f32, &'static str),
                 /// Lager: Feuerstelle (`None`) oder Hütte Nr. k
                 Camp(&'b ap::CampSprite, Option<usize>),
             }
@@ -882,7 +882,11 @@ fn draw_iso_gfx(
                         .iter()
                         .map(|&(look, dir)| (0.2, Thing::Body(look, dir))),
                 )
-                .chain(big_boats_at[i].iter().map(|&c| (0.25, Thing::BigBoat(c))))
+                .chain(
+                    big_boats_at[i]
+                        .iter()
+                        .map(|&(c, img)| (0.25, Thing::BigBoat(c, img))),
+                )
                 .chain(camps_at[i].iter().flat_map(|&k| {
                     let c = &camps[k];
                     std::iter::once((c.hearth_pos.1, Thing::Camp(c, None))).chain(
@@ -1043,12 +1047,16 @@ fn draw_iso_gfx(
                             ),
                         }
                     }
-                    Thing::BigBoat(cond) => {
+                    Thing::BigBoat(cond, image) => {
                         let foot = c + Vec2::new(-0.1 * hw, 0.3 * hh);
                         let tint = shade(lit, 0.6 + 0.4 * cond);
-                        let name = "boat_outrigger_beached_f0";
-                        let width = display_width(atlas, name, 30.0);
-                        match atlas.pick(name, name, width, scale) {
+                        // Fehlt die Fassung mit Schwimmer vorn, das Grundbild
+                        let base = "boat_outrigger_beached_f0";
+                        let width = display_width(atlas, base, 30.0);
+                        match atlas
+                            .pick(image, image, width, scale)
+                            .or_else(|| atlas.pick(base, base, width, scale))
+                        {
                             Some(pk) => tex_rect(&mut mesh, pk.rect(foot), &pk.entry, tint),
                             None => {
                                 // Platzhalter: Rumpf, Ausleger und zwei Querhölzer
