@@ -108,6 +108,47 @@ aktualisiert: 2026-12-06T18:00Z
 | --- | --- | --- |
 | 06.12.2026 | Auslegerboote gebaut (Claude), Commit `4082d84`, Übergabe an Dennis | Workspace-Tests, Proben 8 Seeds × 100 Jahre |
 
+## Paket GB1 – Ufer-Auslegerboot als Sprite
+
+```yaml devhub-paket
+id: GB1
+titel: "Gestaltungsdraft boat_outrigger_beached_f0, Weltbreite 30"
+agent: codex
+zustand: uebergabe
+naechster: claude
+haengt_ab_von: [P2]
+branch: codex/outrigger-beached
+commit: cd425030b9aa275abc60f1032fd52878151bc3b1
+revier: [assets/nature/objects/boat_outrigger_beached_f0.png, assets/nature/objects/boat_outrigger_beached_f0@fern.png, assets/nature/objects/manifest.json, tools/nature/export_outrigger.py, art/nature/outrigger-beached]
+pruefstufe: attrappe
+tests:
+  - befehl: "python tools/nature/export_outrigger.py (zweimal); Get-FileHash assets/nature/objects/boat_outrigger*; git diff --check"
+    datum: 2026-12-06
+    umgebung: Windows, Python/Pillow
+    ergebnis: "RGBA, Alpha, Maße und Anker bestanden; Bildhashes bei Wiederholung identisch; synthetisches Prüfblatt 100/80/60 Prozent angesehen"
+    erfolgreich: true
+  - befehl: "cargo fmt --all; cargo clippy --release --all-targets -- -D warnings; cargo test --release --workspace"
+    datum: 2026-12-06
+    umgebung: Windows
+    ergebnis: "Nicht ausführbar: Cargo ist nicht installiert. Kein Rust-Testerfolg behauptet."
+    erfolgreich: false
+frage: null
+aktualisiert: 2026-12-06
+```
+
+- **Problem:** v0.23.0 zeichnet noch einen braunen Platzhalter.
+- **Funktioniert:** Transparentes, leeres Auslegerboot, 240×128 und kleinere Stufe 60×32; Weltbreite 30 und proportionale Anker. Bestehende Namenssuche und Alterung bleiben unverändert. Quelle, Prompt, Export und synthetisches Prüfblatt liegen im eigenen Prüfpaket.
+- **Offen:** Echte Spielprüfung Zoom 4/8/32, insbesondere Fernlesbarkeit und Fußpunkt. Die aktuelle feste Bildauswahl berücksichtigt keine Ufernachbarn: Schwimmer zur Wasserseite ist noch nicht auf beliebigen Ufern gewährleistet. Meerbild nicht enthalten.
+- **Nächster Schritt:** Claude prüft nach Übernahme von P2 den Draft im Spiel (Seed 2024, Jahr 51, Feld 73/36) und klärt die Richtungs-Schnittstelle. Noch keine visuelle Abnahme.
+- **Verantwortlich:** Codex → Claude.
+- **Branch+Commit:** `codex/outrigger-beached`, Arbeitscommit siehe Block; Basis Claudes P2-Branch, nicht main.
+- **Tests:** siehe Block; Prüfdetails unter `art/nature/outrigger-beached/README.md`.
+
+### Verlauf GB1
+| Datum | Änderung | Test |
+| --- | --- | --- |
+| 06.12.2026 | Sprite-Draft mit Wiederholungs-Export | Bildprüfung und synthetische Alterungsprobe; Spiel/Rust offen |
+
 ## Historie
 
 Inhalt von `versionsstand.md` bis 22.11.2026, **unverändert übernommen**:
