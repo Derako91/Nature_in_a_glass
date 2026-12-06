@@ -211,7 +211,7 @@ naechster: codex
 haengt_ab_von: [GB2]
 branch: main
 commit: 3098d44fd81164fc3d681e9d99daa5a1989b8ff2
-revier: [Cargo.toml, Cargo.lock, docs/CHANGELOG.md, crates/app/src/view.rs, crates/core/src/appearance.rs, docs/gestaltung.md, versionsstand.md]
+revier: [Cargo.toml, Cargo.lock, docs/CHANGELOG.md, crates/app/src/view.rs, crates/core/src/appearance.rs, crates/core/tests/people.rs, docs/gestaltung.md, versionsstand.md]
 pruefstufe: getestet
 tests:
   - befehl: "cargo fmt --all --check; cargo clippy --release --all-targets -- -D warnings; cargo test --release --workspace -- --test-threads=2"
