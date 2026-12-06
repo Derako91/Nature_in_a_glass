@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "base_tile": [
+    64,
+    32
+  ],
+  "assets": [
+    {
+      "id": "boat_outrigger_beached_f0",
+      "files": [
+        "boat_outrigger_beached_f0.png"
+      ],
+      "size": [
+        240,
+        128
+      ],
+      "display_size": [
+        30,
+        16
+      ],
+      "anchor": [
+        120,
+        112
+      ],
+      "levels": [
+        {
+          "label": "@fern",
+          "files": [
+            "boat_outrigger_beached_f0@fern.png"
+          ],
+          "anchor": [
+            30,
+            28
+          ]
+        }
+      ]
+    }
+  ]
+}
