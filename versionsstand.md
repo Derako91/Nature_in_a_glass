@@ -75,11 +75,11 @@ aktualisiert: 2026-12-06T18:00Z
 id: P2
 titel: "Auslegerboote: Bau mit viel Holz, mehrere Familien, Fracht, Rückkehr (v0.23.0)"
 agent: claude
-zustand: in_arbeit
-naechster: claude
+zustand: uebergabe
+naechster: dennis
 haengt_ab_von: []
 branch: claude/vibrant-meitner-8r0hoc
-commit: null
+commit: 4082d841c63487370284eb14a46decb6b0958e69
 revier: [Cargo.toml, Cargo.lock, crates/core/src/people/voyages.rs, crates/core/src/people/tools.rs, crates/core/src/people/camps.rs, crates/core/src/people.rs, crates/core/src/events.rs, crates/core/src/sim.rs, crates/core/src/appearance.rs, crates/core/tests/people.rs, crates/core/tests/simulation.rs, crates/core/tests/zz_voyage.rs, crates/app/src/view.rs, crates/app/src/main.rs, docs/CHANGELOG.md, docs/ROADMAP.md, docs/gestaltung.md, decisions/0012-from-one-island-to-a-world.md, versionsstand.md]
 pruefstufe: getestet
 tests:
@@ -106,7 +106,7 @@ aktualisiert: 2026-12-06T18:00Z
 ### Verlauf P2
 | Datum | Änderung | Test |
 | --- | --- | --- |
-| 06.12.2026 | Auslegerboote gebaut (Claude) | Workspace-Tests, Proben 8 Seeds × 100 Jahre |
+| 06.12.2026 | Auslegerboote gebaut (Claude), Commit `4082d84`, Übergabe an Dennis | Workspace-Tests, Proben 8 Seeds × 100 Jahre |
 
 ## Historie
 
