@@ -75,8 +75,8 @@ aktualisiert: 2026-12-06T18:00Z
 id: P2
 titel: "Auslegerboote: Bau mit viel Holz, mehrere Familien, Fracht, Rückkehr (v0.23.0)"
 agent: claude
-zustand: uebergabe
-naechster: dennis
+zustand: erledigt
+naechster: keiner
 haengt_ab_von: []
 branch: claude/vibrant-meitner-8r0hoc
 commit: 4082d841c63487370284eb14a46decb6b0958e69
@@ -94,19 +94,20 @@ tests:
     ergebnis: "Seed 2024: Auslegerboote gebaut, drei Inseln besiedelt, Partnerfahrten; Seed 5: zweite Insel; übrige Seeds ohne Überfahrt (Siedlung zu klein oder keine Sicht)"
     erfolgreich: true
 frage: null
-aktualisiert: 2026-12-06T18:00Z
+aktualisiert: 2026-12-06T21:15Z
 ```
 
 - **Problem:** In der Inselwelt gab es nur den Einbaum (ein Paar mit Kindern, kein Gepäck, kein Rückweg).
 - **Funktioniert:** Neues Wissen „Auslegerboot“; Lager baut es mit 30 Ladungen Holz und mindestens drei freien Händen; bis 10 Leute, Vorräte und Kaninchen an Bord, sicherer; Rückkehr kleiner hungernder Siedlungen; Partner von drüben; Zerfall in 15 Jahren; Chronik-Meldungen; Platzhalterbild am Ufer (im Spiel angesehen, Seed 2024 Jahr 51, Feld 73,36). Einzelinsel unverändert (Referenz-Hash gleich). Spielstand-Format 21.
 - **Offen:** Bild `boat_outrigger_beached_f0` für Codex (gestaltung 16.3 Punkt 0d, 16.13); Pflanzen als Fracht; Überfahrt dauert noch keine Zeit.
-- **Nächster Schritt:** Dennis prüft und übernimmt den Branch; danach baut die Release-Pipeline v0.23.0.
+- **Nächster Schritt:** – (abgeschlossen; Bild für Codex steht in gestaltung 16.3 Punkt 0d)
 - **Verantwortlich:** Claude → Dennis · **Branch/Commit:** siehe Block · **Tests:** siehe Block.
 
 ### Verlauf P2
 | Datum | Änderung | Test |
 | --- | --- | --- |
 | 06.12.2026 | Auslegerboote gebaut (Claude), Commit `4082d84`, Übergabe an Dennis | Workspace-Tests, Proben 8 Seeds × 100 Jahre |
+| 06.12.2026 | Angenommen durch Merge PR #32 (`33e522a`), Dennis | – (Merge ist Annahme, kein Test) |
 
 ## Historie
 
