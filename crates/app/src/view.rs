@@ -595,6 +595,11 @@ fn draw_iso_gfx(
             bodies_at[tile as usize].push((look, dir));
         }
     }
+    // Auslegerboote am Ufer
+    let mut big_boats_at: Vec<Vec<f32>> = vec![Vec::new(); world.tiles.len()];
+    for (tile, cond) in ap::big_boats(&sim.people) {
+        big_boats_at[tile as usize].push(cond);
+    }
     // Gärten: Zustand je Feld
     let mut garden_at: Vec<Option<&'static str>> = vec![None; world.tiles.len()];
     for (tile, stage) in ap::garden_tiles(&sim.people, sim.day_of_year()) {
@@ -846,6 +851,8 @@ fn draw_iso_gfx(
                 Carcass(&'static str, f32, f32, usize),
                 Person(&'b ap::PersonSprite),
                 Body(u8, &'static str),
+                /// Auslegerboot am Ufer (Zustand)
+                BigBoat(f32),
                 /// Lager: Feuerstelle (`None`) oder Hütte Nr. k
                 Camp(&'b ap::CampSprite, Option<usize>),
             }
@@ -875,6 +882,7 @@ fn draw_iso_gfx(
                         .iter()
                         .map(|&(look, dir)| (0.2, Thing::Body(look, dir))),
                 )
+                .chain(big_boats_at[i].iter().map(|&c| (0.25, Thing::BigBoat(c))))
                 .chain(camps_at[i].iter().flat_map(|&k| {
                     let c = &camps[k];
                     std::iter::once((c.hearth_pos.1, Thing::Camp(c, None))).chain(
@@ -1033,6 +1041,42 @@ fn draw_iso_gfx(
                                 light,
                                 p.weakness,
                             ),
+                        }
+                    }
+                    Thing::BigBoat(cond) => {
+                        let foot = c + Vec2::new(-0.1 * hw, 0.3 * hh);
+                        let tint = shade(lit, 0.6 + 0.4 * cond);
+                        let name = "boat_outrigger_beached_f0";
+                        let width = display_width(atlas, name, 30.0);
+                        match atlas.pick(name, name, width, scale) {
+                            Some(pk) => tex_rect(&mut mesh, pk.rect(foot), &pk.entry, tint),
+                            None => {
+                                // Platzhalter: Rumpf, Ausleger und zwei Querhölzer
+                                let wood = night_tint(
+                                    shade(Color32::from_rgb(120, 82, 48), 0.6 + 0.4 * cond),
+                                    light,
+                                );
+                                let dark = night_tint(
+                                    shade(Color32::from_rgb(78, 52, 30), 0.6 + 0.4 * cond),
+                                    light,
+                                );
+                                let mut rect =
+                                    |x0: f32, y0: f32, x1: f32, y1: f32, col: Color32| {
+                                        let a = foot + Vec2::new(x0, y0) * scale;
+                                        let b = foot + Vec2::new(x1, y1) * scale;
+                                        tex_quad(
+                                            &mut mesh,
+                                            [a, Pos2::new(b.x, a.y), b, Pos2::new(a.x, b.y)],
+                                            [white; 4],
+                                            col,
+                                        );
+                                    };
+                                rect(-14.0, -3.0, 14.0, 0.0, wood);
+                                rect(-12.0, -4.0, 12.0, -3.0, dark);
+                                rect(-8.0, -9.0, -6.5, -3.0, dark);
+                                rect(6.5, -9.0, 8.0, -3.0, dark);
+                                rect(-10.0, -10.5, 10.0, -9.0, wood);
+                            }
                         }
                     }
                     Thing::Body(look, dir) => {

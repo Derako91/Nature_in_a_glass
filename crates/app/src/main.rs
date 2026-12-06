@@ -214,7 +214,7 @@ fn main() -> eframe::Result {
                 });
             }
             if people {
-                app.sim.apply(Intervention::PeopleArrive { at: None });
+                app.sim.apply(Intervention::PeopleArrive { at: release_at });
             }
             app.sim.advance_years(after);
             app.sim.advance_days(days);

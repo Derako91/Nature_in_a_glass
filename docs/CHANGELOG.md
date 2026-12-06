@@ -1,5 +1,21 @@
 # Änderungen
 
+## 0.23.0 – Auslegerboote
+
+**Neu** (Inselwelt)
+- Wer den Einbaum kennt und schon andere Inseln gesehen hat, kann das **Auslegerboot** erfinden – beim Bauen oder Fischen an der Küste. Das Wissen wird wie die anderen Werkzeuge weitergegeben.
+- Ein Auslegerboot kostet viel Holz (30 Ladungen) und viele Hände: Erst wenn genug Leute frei sind und das Lager über den Feuervorrat hinaus Holz hat, wird gebaut. Wer seine Umgebung kahl geschlagen hat, kommt nicht zu einem Boot. Das fertige Boot liegt am Ufer und ist im Bild zu sehen (vorläufig gezeichnet, bis Codex ein Bild liefert).
+- Mit dem Auslegerboot fahren **mehrere Familien** zusammen (bis 10 Leute), sicherer als im Einbaum, mit **Vorräten** aus dem Lager an Bord – und auf eine Insel ohne Kaninchen nehmen sie ein paar mit.
+- **Rückkehr:** Schrumpft eine neue Siedlung auf wenige Hungernde, fahren sie zurück zu einer Insel mit mehr Menschen.
+- **Partner von drüben:** Wer auf der eigenen Insel niemanden für ein gemeinsames Leben findet, fährt manchmal hinüber, wo andere leben.
+- Boote altern und zerfallen nach rund 15 Jahren ohne Pflege.
+- Die Chronik meldet jeden Bootsbau, jede Überfahrt mit Ladung und das erste Betreten einer Insel.
+- Startoption `--menschen` landet bei `--bei x,y`, wenn angegeben (für Prüfläufe).
+
+**Unverändert:** Auf einer einzelnen Insel gibt es weder Auslegerboote noch Überfahrten; dort läuft alles wie bisher.
+
+**Spielstände:** Format 21; ältere lassen sich laden.
+
 ## 0.22.1 – Einbäume auf dem Meer
 
 **Gestaltung** (Codex, PR #26)

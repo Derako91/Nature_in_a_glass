@@ -31,6 +31,7 @@ fn zz_voyage_probe() {
             })
             .unwrap();
         let (x, y) = w.xy(coast);
+        println!("seed {seed}: Landung bei {x},{y}");
         sim.apply(Intervention::PeopleArrive { at: Some((x, y)) });
         for decade in 0..years / 10 {
             sim.advance_years(10);

@@ -62,6 +62,8 @@ pub enum EventKind {
     FirstHunt,
     /// Menschen fahren zu einer anderen Insel.
     Crossing,
+    /// Ein Auslegerboot ist fertig.
+    BoatBuilt,
 }
 
 impl EventKind {
@@ -111,6 +113,7 @@ impl EventKind {
             EventKind::ToolLost => "Werkzeug",
             EventKind::FirstHunt => "Jagd",
             EventKind::Crossing => "Überfahrt",
+            EventKind::BoatBuilt => "Bootsbau",
         }
     }
 
@@ -137,6 +140,7 @@ impl EventKind {
                 | EventKind::ToolInvented
                 | EventKind::FirstHunt
                 | EventKind::Crossing
+                | EventKind::BoatBuilt
         )
     }
 }
