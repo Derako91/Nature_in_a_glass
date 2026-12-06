@@ -157,6 +157,48 @@ aktualisiert: 2026-12-06T21:30Z
 | 23.11.2026 | `main` erneut hineingemergt (nach PR #31), Übergabe an Dennis (Claude), Commit `da377f1` | selbst ausgeführt: 2 Tests OK |
 | 06.12.2026 | Angenommen durch Merge PR #29 (`552bb3b`), Dennis; Abschluss eingetragen von Claude (Sitzung Auslegerboote) auf Wunsch von Dennis | – (Merge ist Annahme, kein Test) |
 
+## Paket GB2 – Boot-Nachtrag und Grafikbestand
+
+```yaml devhub-paket
+id: GB2
+titel: Uferboot nach main führen und Grafikaufgaben mit dem Bestand abgleichen
+agent: codex
+zustand: uebergabe
+naechster: claude
+haengt_ab_von: [P2]
+branch: codex/graphics-inventory
+commit: d1e34bbb96558128f51018628494a41b6f67846e
+revier: [docs/gestaltung.md, assets/nature/objects/boat_outrigger_beached_f0.png, assets/nature/objects/boat_outrigger_beached_f0@fern.png, assets/nature/objects/manifest.json, tools/nature/export_outrigger.py, art/nature/outrigger-beached/]
+pruefstufe: getestet
+tests:
+  - art: automatisch
+    befehl: "python tools/nature/export_outrigger.py"
+    datum: 2026-12-06
+    umgebung: Windows, Python mit Pillow
+    ergebnis: "RGBA, Abmessungen, Transparenz und Bildränder geprüft; erneuter Export ohne Git-Diff der Assets"
+    erfolgreich: true
+  - art: automatisch
+    befehl: "git diff --check"
+    datum: 2026-12-06
+    umgebung: Windows, Git
+    ergebnis: "Keine Whitespace-Fehler"
+    erfolgreich: true
+frage: null
+aktualisiert: 2026-12-06
+```
+
+- **Problem:** PR #33 landete auf Claudes Branch nach dessen Merge nach `main`. Auf geprüftem `main` (`0b361a8`) fehlten die Bootdateien weiterhin. Die Grafikaufgabenliste bezeichnete bereits vorhandene Bilder und Integrationen als fehlend.
+- **Funktioniert:** Identischer Boot-Arbeitsstand aus PR #33 nachgeführt (Commit `66b4f51`); Abschnitt 16.3 unterscheidet Bestand, offene Gestaltung und ausstehende Sichtprüfung. Keine Änderung an Simulation oder Renderer.
+- **Geprüft:** Export erneut ausgeführt, erzeugte Dateien unverändert. Bestand und Bildsuche anhand von Assets, Build-Gruppen, `appearance.rs` und `view.rs` abgeglichen. Der Prüfbogen ist eine synthetische Darstellung, kein Spieltest.
+- **Offen:** `cargo fmt --all -- --check`, `cargo clippy --release --all-targets -- -D warnings` und `cargo test --release --workspace` versucht, aber Cargo ist in dieser Umgebung nicht verfügbar. Spielansicht, Zoom 4/8/32, Uferposition und Alterung noch ungeprüft. Renderer richtet den Schwimmer noch nicht nach benachbartem Wasser aus.
+- **Nächster Schritt:** Claude prüft Build und Spielansicht, übernimmt den Folge-PR nach `main` und stimmt die wasserabhängige Bootausrichtung als separates Paket ab. Dennis beurteilt die Gestaltung im Spiel.
+- **Verantwortlich:** Codex → Claude; Branch und Arbeitscommit siehe Block.
+
+### Verlauf GB2
+| Datum | Änderung | Test |
+| --- | --- | --- |
+| 06.12.2026 | Boot-Nachtrag aus PR #33 und Bestandsabgleich in 16.3 | Export und Diff-Prüfung bestanden; Rust- und Spielprüfung offen |
+
 ## Historie
 
 Inhalt von `versionsstand.md` bis 22.11.2026, **unverändert übernommen**:

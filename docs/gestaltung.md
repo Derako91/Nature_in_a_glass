@@ -588,25 +588,25 @@ Varianten sind also schon vorgesehen: Liegen `ground_soil_1.png` bis `_3.png` vo
 
 Heutige Zeichenreihenfolge je Feld: Seitenwände (in 32-px-Streifen gekachelt, rechts 72 %, links 56 % Helligkeit) → Boden → Überlagerungen mit Deckkraft → Feuer als orange Fläche → Bachlinien → Pflanzen und Tiere nach Fußpunkt-Höhe. Maßstab: Grundmaß bei Zoom 4; bei Zoom 1 sind alle Bilder auf ein Viertel verkleinert. Nacht: alles wird mit der Tageshelligkeit getönt (nur bei 1 Std/s).
 
-### 16.3 Was fehlt – Aufgaben in dieser Reihenfolge
+### 16.3 Bestand und offene Aufgaben
 
-000. **Fernansicht für Stil B** (nach dem Spielvergleich `art/nature/fox-ab/lod/`, 18.10.2026): Der Fuchs B ist ab Zoom 8 gut lesbar (bei Zoom 8 schon mit der berechneten Stufe), bei Zoom 4 nicht. Für jedes feine Tier im Stil B bitte eine `@fern`-Fassung (Weltmaß × 2 Bildpunkte, z. B. Fuchs 20 × 12) im selben Stil mit klarer Silhouette – Format in 16.6. Vor dem Einbau mit `--bilder` im Spiel prüfen.
-00. **Neuer Stil nach dem Fuchs-Entwurf** (Entscheidung Dennis, 18.10.2026): Der neue Fuchs-Entwurf (`art/nature/fox-ab/`) ist die verbindliche visuelle Referenz – plastischere Formen, warme natürliche Farben, erkennbare Anatomie, feinere Pixelstrukturen. Die Richtung gilt langfristig für Tiere, Menschen und Landschaft einschließlich Wasser. Codex überarbeitet dieses Dokument danach und prüft die eigenen Auflösungs- und Farbgrenzen (z. B. „höchstens sechs Farben“, Deckkraft-Stufen) – maßgeblich sind Lesbarkeit und die technischen Grenzen in 16.5. **Zuerst nur der Fuchs:** Entwurf als nutzbares Sprite, in Spielgröße und Nahansicht mit dem bisherigen Fuchs vergleichen, Weltmaß (Darstellungsbreite 10) und Fußpunkt beibehalten. Erst nach diesem Vergleich weitere Tiere und Animationen umstellen.
-0d. **Auslegerboot am Ufer** (16.13, seit v0.23.0): `boat_outrigger_beached_f0`, Breite 30, im Spiel bisher brauner Platzhalter.
-0c. **Werkzeuge in der Hand** (17.11, seit v0.13.0): Netz, Korb, Steinbeil als eigene Fassungen von `_fish`, `_gather`/`_eat`, `_build`. 140 Bilder im Codex-Draft `codex/people-tools-style-b`, visuelle Abnahme offen.
-0b. **Gärten** (17.9, seit v0.10.0): Draft mit fünf Zuständen × vier Varianten auf `codex/garden-style-b`, [Prüfpaket](../art/nature/garden-style-b/README.md). Visuelle Abnahme offen; auf `main` bis zur Übernahme weiterhin Platzhalter.
-0a. **Lagerplätze** (17.8, seit v0.8.0): Einzelbild-Draft auf `codex/camp-sprites`: neun Lagerbilder und 40 `_build`-Phasen in `assets/nature/buildings/` und `people/`. Eigenes Gebäudemanifest, Spielvergleich Zoom 4/8/32 und Prüfbögen unter `art/nature/camp-review/`. Gestalterische Abnahme offen; im veröffentlichten Spiel weiterhin bisheriger Stand bis zur Übernahme.
-0. **Menschen** (Abschnitt 17): Die Simulation ist da (v0.6.0), im Spiel stehen Platzhalterfiguren. Bilder nach 17.3/17.4 ersetzen sie.
-1. ~~**Tiere neu zeichnen, größer und doppelt aufgelöst**~~ – erledigt (Runde 09), im Spiel ab v0.4.5. Maße 4.3 und 15.3.
-2. **Feuer** (Gruppe E): ~~`fire_ground`, `fire_flame_small`, `fire_flame_large`~~ – im Spiel ab v0.8.1 (aus PR #10). Offen: `smoke` (Codex rät selbst von der Übernahme ab, Neigung durch Wind macht später der Renderer) und Fernfassungen, falls die Flammen bei Zoom 2–4 flimmern.
-3. ~~**Spuren und Kadaver**~~ – erledigt (Runde 06), im Spiel ab v0.4.5. Kadaver heißen wie Tiere `carcass_<large|small>_<variante>_rest_<richtung>_f0`, Spuren `tracks_<art>` (Varianten `_0` bis `_3` möglich). Spuren erscheinen im Überblick (Zoom unter 1,5) und ab 1 Monat/s mit Deckkraft nach Dichte; Kadaver in den Stufen Landschaft und Nah. Offen: Feinabstimmung der Deckkraft im laufenden Spiel.
-4. **Zustände der Pflanzen:** `stressed` (Trockenheit) für Bäume und Büsche, `charred` für Totholz, `log_fallen` (liegendes Totholz). Bis dahin erscheinen die normalen Bilder.
-5. **Varianten:** je Boden- und Pflanzenart 3 weitere Varianten (`_1` bis `_3`), damit Wald und Wiese nicht gekachelt wirken.
-5a. **Bachläufe und Bachbetten** (16.8, seit v0.8.8): Bachstücke für fließendes Wasser und trockene Bachbetten. Im Spiel stehen Linien.
-6. **Wasser:** Animation (`water_*_f0…f3`, langsam, 15.5 bzw. 8 Gruppe C) und eine Lösung für Bäche – heute sind sie blaue Linien; `water_stream_0.png` ist noch nicht eingebunden.
-7. **Neue Bilder aus der Erosion:** `ground_silt` (7.1, Abschnitt 8 Gruppe A).
-8. **Übergänge zwischen Feldern** (`assets/nature/transitions/`): Die Kantenbilder liegen vor, aber der Beobachter weiß noch nicht, welche Kante wohin gehört. Das braucht eine Regel im Kern (Nachbarvergleich) – bitte als Wunsch an Claude, sobald die Kanten feststehen.
-9. **Biome** (Abschnitt 14) bleiben bis zur Biom-Simulation Entwürfe.
+Bestandsabgleich vom 06.12.2026 gegen `main` (`0b361a8`) und den Boot-Nachtrag dieses Branches. Vorhandene Dateien und Bildsuche im Code sind kein Nachweis einer visuellen Abnahme im laufenden Spiel. Ältere Draft-Verweise unten im Dokument bleiben Herkunftsnachweise.
+
+| Bereich | Nachgewiesener Bestand | Noch zu prüfen / zu tun |
+| --- | --- | --- |
+| Auslegerboot am Ufer (16.13) | Sprite `boat_outrigger_beached_f0`, Breite 30, Haupt- und `@fern`-Fassung sowie Manifest und reproduzierbarer Export im [Prüfpaket](../art/nature/outrigger-beached/README.md). PR #33 wurde in Claudes Branch übernommen, kam damit aber nicht auf den geprüften `main`; dieser Folge-PR führt die Dateien nach. | Im Spiel bei Zoom 4/8/32, am Ufer und bei Alterung prüfen. Der Renderer dreht das Bild bisher nicht nach dem benachbarten Wasser: „Schwimmer zur Wasserseite“ braucht noch eine abgestimmte Ausrichtungsschnittstelle mit Claude. |
+| Menschen und Werkzeuge (17) | `assets/nature/people/` enthält 691 PNGs, darunter Fischerei- und Bauphasen. Die Aussage „nur Platzhalterfiguren“ ist überholt. | Werkzeuge, Fußpunkte und Lesbarkeit bei kleinen Zoomstufen im Spiel abnehmen; vorhandene Bilder nicht erneut als fehlend beauftragen. |
+| Gärten (17.9) | Fünf Zustände × vier Varianten vorhanden; `garden_tiles` und die Bildsuche im Beobachter sind implementiert. | Zustandswechsel und Bodeneinpassung im Spiel prüfen. |
+| Lagerplätze (17.8) | Neun Bilder in `assets/nature/buildings/` vorhanden; die Gruppe wird eingebettet. | Größen, Fußpunkte und Bauphasen im Spiel prüfen. |
+| Tiere, Kadaver und Fernansichten (16.6) | Hauptbilder und zahlreiche `@fern`-Fassungen vorhanden. Der Fuchs-Vergleich unter `art/nature/fox-ab/` bleibt die Stilreferenz; die damalige Beschränkung „zuerst nur der Fuchs“ ist kein aktueller Bestandsauftrag. | Lesbarkeit und Flimmern bei Zoom 4/8 prüfen; fehlende oder unzureichende Fernfassungen gezielt anhand dieses Vergleichs ergänzen. |
+| Pflanzen und Varianten | Bäume und Büsche einschließlich `stressed`, stehendes und liegendes Totholz einschließlich `charred` vorhanden, jeweils Varianten 0–3. Die Zustandsauswahl steht in `appearance.rs`. | Übergänge, Silhouetten und Wiederholungen im Spiel prüfen. |
+| Bachläufe und Wasser (16.8) | Bachstücke, trockene Betten und Wasserfallstücke vorhanden und im Renderer gesucht. 48 `water_*_f*.png` bilden animierte Wasserflächen; der Renderer wählt vier Phasen im Abstand von 500 ms, wenn Animation aktiv ist. | Anschlusskanten, Animation und Lesbarkeit in Bewegung prüfen; nicht mehr pauschal als blaue Linien oder fehlende Animation führen. |
+| Erosion / Schlamm | `ground_silt_0` bis `_3` vorhanden und in `appearance.rs` zugeordnet. | Übergänge zur Umgebung prüfen. |
+| Feuer und Spuren | Feuerboden und Flammen vorhanden; Spuren und Kadaver bereits umgesetzt. | Rauch bleibt offen; Windneigung mit Claude abstimmen. Flammen auf Flimmern, Spuren auf passende Deckkraft prüfen. |
+| Feldübergänge | Entwürfe in `assets/nature/transitions/` vorhanden; diese Gruppe wird derzeit nicht vom Build eingebettet. | Nachbarregel, Zuordnung und Einbettung mit Claude klären, dann im Spiel prüfen. |
+| Biome | Entwürfe in `assets/nature/biomes/` vorhanden; diese Gruppe wird derzeit nicht eingebettet. | Erst mit einer abgestimmten Simulations- und Darstellungsschnittstelle weiterführen. |
+
+**Nächste Reihenfolge:** Boot-Nachtrag übernehmen und im Spiel prüfen → gezielter Sichttest der vorhandenen Bilder bei Zoom 4/8/32 → daraus konkrete Bildkorrekturen ableiten. Rauch, Feldübergänge und Biome sind eigene Folgepakete. Das Boot auf dem Meer mit Reisenden folgt erst, wenn die Überfahrt eine Dauer und eine passende Schnittstelle hat.
 
 ### 16.5 Technische Grenzen (was der Beobachter wirklich verlangt)
 
