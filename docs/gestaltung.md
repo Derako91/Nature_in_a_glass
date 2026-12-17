@@ -594,7 +594,7 @@ Bestandsabgleich vom 06.12.2026 gegen `main` (`0b361a8`) und den Boot-Nachtrag d
 
 | Bereich | Nachgewiesener Bestand | Noch zu prüfen / zu tun |
 | --- | --- | --- |
-| Auslegerboot am Ufer (16.13) | Beide Ansichten mit Weltbreite 30 und `@fern` vorhanden. Claude hat die Grundansicht bei Zoom 4/8/32 in v0.23.1 geprüft. [Vorderer Ausleger im Prüfblatt](../art/nature/outrigger-beached/front-proof.png) | Zweite Ansicht im Spiel mit Seed 2024, Jahr 51, Feld 73,36 prüfen. |
+| Auslegerboot am Ufer (16.13) | Sprite `boat_outrigger_beached_f0`, Breite 30, Haupt- und `@fern`-Fassung sowie Manifest und reproduzierbarer Export im [Prüfpaket](../art/nature/outrigger-beached/README.md). PR #33 wurde in Claudes Branch übernommen, kam damit aber nicht auf den geprüften `main`; dieser Folge-PR führt die Dateien nach. | Im Spiel bei Zoom 4/8/32, am Ufer und bei Alterung prüfen. Im Spiel geprüft (Claude, v0.23.1): passt. **Offen für Codex:** zweite Fassung `boat_outrigger_beached_front_f0` mit Schwimmer vorn/rechts für Ufer, an denen das Meer im Bild unten liegt – Schnittstelle seit v0.23.1 fertig, siehe 16.13. |
 | Menschen und Werkzeuge (17) | `assets/nature/people/` enthält 691 PNGs, darunter Fischerei- und Bauphasen. Die Aussage „nur Platzhalterfiguren“ ist überholt. | Werkzeuge, Fußpunkte und Lesbarkeit bei kleinen Zoomstufen im Spiel abnehmen; vorhandene Bilder nicht erneut als fehlend beauftragen. |
 | Gärten (17.9) | Fünf Zustände × vier Varianten vorhanden; `garden_tiles` und die Bildsuche im Beobachter sind implementiert. | Zustandswechsel und Bodeneinpassung im Spiel prüfen. |
 | Lagerplätze (17.8) | Neun Bilder in `assets/nature/buildings/` vorhanden; die Gruppe wird eingebettet. | Größen, Fußpunkte und Bauphasen im Spiel prüfen. |
