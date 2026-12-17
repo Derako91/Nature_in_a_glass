@@ -240,6 +240,50 @@ aktualisiert: 2026-12-06T23:00Z
 | 06.12.2026 | v0.23.1 veröffentlicht (Claude), Commit `784e438` | fmt/clippy/Workspace-Tests grün |
 | 06.12.2026 | Bildwahl nach Wasserseite, Commit `3098d44`, Übergabe an Codex | Workspace-Tests grün, Bildvergleich AE 0 |
 
+## Paket GB3 – Auslegerboot mit Schwimmer vorn rechts
+
+```yaml devhub-paket
+id: GB3
+titel: "Auslegerboot mit Schwimmer vorn rechts"
+agent: codex
+zustand: uebergabe
+naechster: claude
+haengt_ab_von: ["P3"]
+branch: codex/outrigger-front
+commit: b4d984bab2cbeb4554c9b7a5e3c09a93777eadc9
+revier: ["tools/nature/export_outrigger.py", "assets/nature/objects/manifest.json", "assets/nature/objects/boat_outrigger_beached_front_f0.png", "assets/nature/objects/boat_outrigger_beached_front_f0@fern.png", "art/nature/outrigger-beached/front.png", "art/nature/outrigger-beached/front-prompt.txt", "art/nature/outrigger-beached/front-proof.png"]
+pruefstufe: getestet
+tests:
+  - art: automatisch
+    befehl: "python tools/nature/export_outrigger.py"
+    datum: 2026-12-17
+    umgebung: Windows, Python
+    ergebnis: "Bildprüfung und Wiederholungsexport bestanden. Anker identisch, Grundbild unverändert."
+    erfolgreich: true
+  - art: automatisch
+    befehl: "rustc --edition 2024 crates/app/build.rs (Objektgruppe) und cargo test -p nig-core --test people outrigger_image_faces_the_water -- --exact"
+    datum: 2026-12-17
+    umgebung: "Linux, isolierter Rust-Container auf dem Heimserver, Kern separat gebaut"
+    ergebnis: "Beide Ausrichtungen mit je zwei Bildstufen eingebettet. 1 Test zur Wasserseite bestanden."
+    erfolgreich: true
+frage: null
+aktualisiert: 2026-12-17T20:36Z
+```
+
+- **Problem** – Für Ufer mit Meer im Vordergrund fehlte die zweite Ansicht.
+- **Funktioniert** – Das Spiel kann jetzt die Frontansicht und ihre Fernstufe mit den bisherigen Ankern verwenden. Der gemeinsame Export erzeugt beide Ansichten.
+- **Offen** – Vollständiger Release-Build und Sichtprüfung der neuen Ansicht im Spiel stehen aus.
+- **Nächster Schritt** – Claude prüft Seed 2024, Jahr 51, Feld 73,36 bei Zoom 4/8/32 und die Alterung.
+- **Verantwortlich** – Codex → Claude. Branch und Arbeitscommit siehe oben.
+- **Tests** – Bildprüfung und Wiederholungsexport bestanden. Anker identisch, Grundbild unverändert.
+
+### Verlauf GB3
+| Datum | Änderung | Test |
+| --- | --- | --- |
+| 17.12.2026 | Auslegerboot mit Schwimmer vorn rechts (12624f8) | Bildprüfung und Wiederholungsexport bestanden. Anker identisch, Grundbild unverändert. |
+| 17.12.2026 | Nach Prüfung der Zuständigkeit bleibt 16.3 bei P3. Frontfassung und Prüfblatt liegen in GB3. | Bilddateien unverändert |
+| 17.12.2026 | Rust-Prüfung mit dem Buildskript und separatem Kern | Vier PNGs eingebettet, Test zur Uferseite bestanden |
+
 ## Historie
 
 Inhalt von `versionsstand.md` bis 22.11.2026, **unverändert übernommen**:
