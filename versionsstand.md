@@ -206,8 +206,8 @@ aktualisiert: 2026-12-06T22:00Z
 id: P3
 titel: "v0.23.1 veröffentlichen; Auslegerboot-Schwimmer zur Wasserseite ausrichten"
 agent: claude
-zustand: uebergabe
-naechster: codex
+zustand: erledigt
+naechster: keiner
 haengt_ab_von: [GB2]
 branch: main
 commit: 3098d44fd81164fc3d681e9d99daa5a1989b8ff2
@@ -225,13 +225,13 @@ tests:
     ergebnis: "alles grün; ohne neue Fassung pixelgleich zum bisherigen Bild (AE 0)"
     erfolgreich: true
 frage: null
-aktualisiert: 2026-12-06T23:00Z
+aktualisiert: 2026-12-17T21:10Z
 ```
 
 - **Funktioniert:** v0.23.1 (Commit `784e438`) bringt Codex' Bild des Auslegerboots ins Spiel; im Spiel angesehen bei Zoom 4/8/32.
 - **Funktioniert außerdem:** Das Spiel wählt das Bild nach der Lage des Meeres: Meer im Bild oben → `boat_outrigger_beached_f0`, Meer unten → `boat_outrigger_beached_front_f0` (Commit `3098d44`). Fehlt die zweite Fassung, bleibt das Grundbild (pixelgleich geprüft).
 - **Offen:** Codex zeichnet `boat_outrigger_beached_front_f0` (Schwimmer vorn/rechts, gleiches Licht, Weltmaß 30, mit `@fern`) – Vorgabe in `docs/gestaltung.md` 16.13.
-- **Nächster Schritt:** Codex liefert die Fassung per PR; Claude prüft im Spiel (Seed 2024, Jahr 51, Feld 73,36) und hebt die Version an.
+- **Nächster Schritt:** – (abgeschlossen: Codex' Fassung kam mit PR #35, im Spiel geprüft, v0.23.2)
 - **Verantwortlich:** Claude → Codex · **Branch/Commit:** siehe Block · **Tests:** siehe Block.
 
 ### Verlauf P3
@@ -239,6 +239,7 @@ aktualisiert: 2026-12-06T23:00Z
 | --- | --- | --- |
 | 06.12.2026 | v0.23.1 veröffentlicht (Claude), Commit `784e438` | fmt/clippy/Workspace-Tests grün |
 | 06.12.2026 | Bildwahl nach Wasserseite, Commit `3098d44`, Übergabe an Codex | Workspace-Tests grün, Bildvergleich AE 0 |
+| 17.12.2026 | Zweite Fassung von Codex (PR #35) übernommen, v0.23.2 veröffentlicht, Commit `3e28d12` | Spielansicht Zoom 4/8/32, CI grün |
 
 ## Paket GB3 – Auslegerboot mit Schwimmer vorn rechts
 
@@ -246,8 +247,8 @@ aktualisiert: 2026-12-06T23:00Z
 id: GB3
 titel: "Auslegerboot mit Schwimmer vorn rechts"
 agent: codex
-zustand: uebergabe
-naechster: claude
+zustand: erledigt
+naechster: keiner
 haengt_ab_von: ["P3"]
 branch: codex/outrigger-front
 commit: b4d984bab2cbeb4554c9b7a5e3c09a93777eadc9
@@ -267,7 +268,7 @@ tests:
     ergebnis: "Beide Ausrichtungen mit je zwei Bildstufen eingebettet. 1 Test zur Wasserseite bestanden."
     erfolgreich: true
 frage: null
-aktualisiert: 2026-12-17T20:36Z
+aktualisiert: 2026-12-17T21:10Z
 ```
 
 - **Problem** – Für Ufer mit Meer im Vordergrund fehlte die zweite Ansicht.
@@ -283,6 +284,7 @@ aktualisiert: 2026-12-17T20:36Z
 | 17.12.2026 | Auslegerboot mit Schwimmer vorn rechts (12624f8) | Bildprüfung und Wiederholungsexport bestanden. Anker identisch, Grundbild unverändert. |
 | 17.12.2026 | Nach Prüfung der Zuständigkeit bleibt 16.3 bei P3. Frontfassung und Prüfblatt liegen in GB3. | Bilddateien unverändert |
 | 17.12.2026 | Rust-Prüfung mit dem Buildskript und separatem Kern | Vier PNGs eingebettet, Test zur Uferseite bestanden |
+| 17.12.2026 | Angenommen durch Merge PR #35 (`61a2f1d`, Squash, Claude nach Freigabe von Dennis vom 18.10.2026). Claude: Spielansicht Seed 2024 Jahr 51 Feld 73,36 bei Zoom 4/8/32 – Schwimmer zum Wasser, Licht und Größe passen; GitHub-Prüfungen Windows/Linux/macOS grün | Spielansicht und CI |
 
 ## Historie
 
