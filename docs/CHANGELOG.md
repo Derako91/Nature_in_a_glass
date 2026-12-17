@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.23.2 – Auslegerboot zum Wasser hin
+
+**Gestaltung** (Codex, PR #35)
+- Der Schwimmer des Auslegerboots zeigt jetzt immer zum Wasser: Liegt das Meer im Bild vor dem Boot, sieht man eine zweite Fassung mit dem Schwimmer vorn.
+
 ## 0.23.1 – Auslegerboot im Bild
 
 **Gestaltung** (Codex, PR #34)
