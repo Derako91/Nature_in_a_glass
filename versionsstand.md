@@ -250,8 +250,8 @@ zustand: uebergabe
 naechster: claude
 haengt_ab_von: ["P3"]
 branch: codex/outrigger-front
-commit: 12624f8284c76fab98185e10fd5b33b177d189ee
-revier: ["docs/gestaltung.md", "tools/nature/export_outrigger.py", "assets/nature/objects/manifest.json", "assets/nature/objects/boat_outrigger_beached_front_f0.png", "assets/nature/objects/boat_outrigger_beached_front_f0@fern.png", "art/nature/outrigger-beached/front.png", "art/nature/outrigger-beached/front-prompt.txt", "art/nature/outrigger-beached/front-proof.png"]
+commit: b4d984bab2cbeb4554c9b7a5e3c09a93777eadc9
+revier: ["tools/nature/export_outrigger.py", "assets/nature/objects/manifest.json", "assets/nature/objects/boat_outrigger_beached_front_f0.png", "assets/nature/objects/boat_outrigger_beached_front_f0@fern.png", "art/nature/outrigger-beached/front.png", "art/nature/outrigger-beached/front-prompt.txt", "art/nature/outrigger-beached/front-proof.png"]
 pruefstufe: getestet
 tests:
   - art: automatisch
@@ -275,6 +275,7 @@ aktualisiert: 2026-12-17T20:22Z
 | Datum | Änderung | Test |
 | --- | --- | --- |
 | 17.12.2026 | Auslegerboot mit Schwimmer vorn rechts (12624f8) | Bildprüfung und Wiederholungsexport bestanden. Anker identisch, Grundbild unverändert. |
+| 17.12.2026 | Nach Prüfung der Zuständigkeit bleibt 16.3 bei P3. Frontfassung und Prüfblatt liegen in GB3. | Bilddateien unverändert |
 
 ## Historie
 
