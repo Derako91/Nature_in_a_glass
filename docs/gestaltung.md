@@ -594,8 +594,9 @@ Bestandsabgleich vom 06.12.2026 gegen `main` (`0b361a8`) und den Boot-Nachtrag d
 
 | Bereich | Nachgewiesener Bestand | Noch zu prüfen / zu tun |
 | --- | --- | --- |
-| Auslegerboot am Ufer (16.13) | Sprite `boat_outrigger_beached_f0`, Breite 30, Haupt- und `@fern`-Fassung sowie Manifest und reproduzierbarer Export im [Prüfpaket](../art/nature/outrigger-beached/README.md). PR #33 wurde in Claudes Branch übernommen, kam damit aber nicht auf den geprüften `main`; dieser Folge-PR führt die Dateien nach. | Im Spiel bei Zoom 4/8/32, am Ufer und bei Alterung prüfen. Im Spiel geprüft (Claude, v0.23.1): passt. **Offen für Codex:** zweite Fassung `boat_outrigger_beached_front_f0` mit Schwimmer vorn/rechts für Ufer, an denen das Meer im Bild unten liegt – Schnittstelle seit v0.23.1 fertig, siehe 16.13. |
+| Auslegerboot am Ufer (16.13) | Beide Fassungen `boat_outrigger_beached_f0` und `boat_outrigger_beached_front_f0` (PR #34, #35), im Spiel geprüft (v0.23.2). | – |
 | Menschen und Werkzeuge (17) | `assets/nature/people/` enthält 691 PNGs, darunter Fischerei- und Bauphasen. Die Aussage „nur Platzhalterfiguren“ ist überholt. | Werkzeuge, Fußpunkte und Lesbarkeit bei kleinen Zoomstufen im Spiel abnehmen; vorhandene Bilder nicht erneut als fehlend beauftragen. |
+| Gärten je Nutzpflanze (16.14) | Schnittstelle seit v0.25.0: `garden_<pflanze>_<zustand>`, ersatzweise das bisherige Gartenbild. | **Offen für Codex:** je eine Fassung für Knollen, Wildgetreide und Hülsenfrüchte (siehe 16.14). |
 | Gärten (17.9) | Fünf Zustände × vier Varianten vorhanden; `garden_tiles` und die Bildsuche im Beobachter sind implementiert. | Zustandswechsel und Bodeneinpassung im Spiel prüfen. |
 | Lagerplätze (17.8) | Neun Bilder in `assets/nature/buildings/` vorhanden; die Gruppe wird eingebettet. | Größen, Fußpunkte und Bauphasen im Spiel prüfen. |
 | Tiere, Kadaver und Fernansichten (16.6) | Hauptbilder und zahlreiche `@fern`-Fassungen vorhanden. Der Fuchs-Vergleich unter `art/nature/fox-ab/` bleibt die Stilreferenz; die damalige Beschränkung „zuerst nur der Fuchs“ ist kein aktueller Bestandsauftrag. | Lesbarkeit und Flimmern bei Zoom 4/8 prüfen; fehlende oder unzureichende Fernfassungen gezielt anhand dieses Vergleichs ergänzen. |
@@ -825,6 +826,13 @@ visuelle Abnahme durch Claude offen.
 - **Bildname:** `boat_outrigger_beached_f0`, Weltmaß-Vorschlag **Breite 30** (doppelte Hirschlänge), Fußpunkt etwas links unterhalb der Feldmitte (−0,1 halbe Feldbreite, +0,3 halbe Feldhöhe), Boot schräg zum Ufer, Schwimmer zur Wasserseite. Bis das Bild da ist, zeichnet der Beobachter einen braunen Platzhalter.
 - **Ausrichtung zum Wasser (seit v0.23.1, Claude, Paket P3):** `big_boats(&people, &world)` liefert jetzt `(feld, zustand, bildname)`. Liegt das Meer im Bild **hinter** dem Boot (oben), heißt das Bild wie bisher `boat_outrigger_beached_f0` (Schwimmer hinten/links – Codex' Bild aus PR #34 passt). Liegt das Meer **davor** (unten), heißt es `boat_outrigger_beached_front_f0`: dasselbe Boot, **Schwimmer vorn/rechts**, Licht von derselben Seite wie im Grundbild (also nicht einfach spiegeln). Gleiches Weltmaß 30, gleicher Fußpunkt, auch mit `@fern`-Stufe. Fehlt die Fassung, zeigt der Beobachter das Grundbild.
 - **Wunsch für später (noch keine Schnittstelle):** Auslegerboot auf dem Meer mit Insassen während einer Überfahrt. Die Überfahrt ist im Kern bisher ein Sprung am selben Tag; sobald sie Zeit braucht, kommt hier die Schnittstelle dazu.
+
+### 16.14 Gärten je Nutzpflanze: Schnittstelle fertig (v0.25.0, Claude)
+
+- **Was:** Seit v0.25 gibt es drei Nutzpflanzen (ADR 0013): **Knollen** (feuchte Niederung, buschiges Kraut), **Wildgetreide** (eher trocken, Halme mit Ähren, im Reifezustand goldgelb) und **Hülsenfrüchte** (niedrige Ranken mit Schoten). Jeder Garten trägt genau eine davon; jedes Frühjahr kann die Art wechseln.
+- **Schnittstelle:** `appearance::garden_tiles(&people, tag_im_jahr) -> Vec<(feld, zustand, pflanze)>` mit `pflanze` = `tuber`, `grain` oder `legume`. Zustände wie bisher (`bare`, `sprout`, `growing`, `ripe`, `stubble`).
+- **Bildname:** `garden_<pflanze>_<zustand>_<variante>`, also zum Beispiel `garden_grain_ripe_0`. Format, Größe und Varianten wie die vorhandenen Gartenbilder (17.9, Bodenüberlagerung auf der ganzen Raute). Fehlt eine Fassung, zeigt der Beobachter das bisherige `garden_<zustand>`-Bild. Man kann also Art für Art liefern.
+- **Lesbarkeit:** Die drei Arten sollen bei Zoom 8 unterscheidbar sein, vor allem in `growing` und `ripe`. `bare` und `stubble` dürfen gleich aussehen wie bisher.
 
 ## 17. Menschen (v0.6) – Vorgaben für die ersten Bewohner
 

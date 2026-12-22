@@ -205,7 +205,13 @@ pub struct Island {
     pub tiles: u32,
     /// Feld etwa in der Mitte (für den Namen auf der Karte).
     pub center: u32,
+    /// Wild vorkommende Nutzpflanzen (Bits von `crops::Crop`), seit Format 23.
+    #[serde(default)]
+    pub crops: u8,
 }
+
+/// Inseln ab dieser Größe haben eigene Nutzpflanzen (Felder).
+pub const CROP_ISLAND: u32 = 40;
 
 pub const NEIGHBORS: [(i32, i32); 8] = [
     (-1, -1),
@@ -545,11 +551,42 @@ impl World {
                         } else {
                             c as u32
                         },
+                        crops: 0,
                     }
                 })
                 .collect();
         }
+        // Wild vorkommende Nutzpflanzen: auch für ältere Spielstände ohne sie
+        if self.islands.iter().all(|i| i.crops == 0) {
+            self.assign_crops();
+        }
         self.island_of = of;
+    }
+
+    /// Welche Nutzpflanzen auf welcher Insel wild wachsen – wie die
+    /// Herkunftsgebiete auf der Erde, aus einem eigenen Zufallsstrom. Auf der
+    /// größten Insel (dort landet das erste Boot) wachsen immer Knollen.
+    fn assign_crops(&mut self) {
+        let mut rng = Rng::stream(self.seed, "nutzpflanzen");
+        let largest = self
+            .islands
+            .iter()
+            .max_by_key(|i| (i.tiles, std::cmp::Reverse(i.id)))
+            .map(|i| i.id);
+        for island in &mut self.islands {
+            if island.tiles < CROP_ISLAND {
+                continue;
+            }
+            for c in crate::crops::CROPS {
+                if rng.chance(crate::crops::WILD_CHANCE) {
+                    island.crops |= c.bit();
+                }
+            }
+            // Auf der Startinsel wachsen immer Knollen – wie vor v0.25.
+            if Some(island.id) == largest {
+                island.crops |= crate::crops::Crop::Tuber.bit();
+            }
+        }
     }
 
     /// Insel eines Feldes (Meer: keine). Neues Land (Schwemmland) gehört zur

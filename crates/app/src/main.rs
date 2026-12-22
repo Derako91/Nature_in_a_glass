@@ -1034,6 +1034,7 @@ impl App {
             ("Tiere", dash()),
             ("Menschen", dash()),
             ("Lager", dash()),
+            ("Nutzpflanzen", dash()),
         ];
         let mut here: Vec<(u32, String)> = Vec::new();
         if let Some(i) = self.selected {
@@ -1070,6 +1071,14 @@ impl App {
                 kind.push_str(&format!(" · {}", isl.name));
             }
             rows[1].1 = kind;
+            // Nutzpflanzen der Insel: wild und von Menschen mitgebracht
+            if let Some(isl) = world.island_at(i)
+                && isl.tiles >= nig_core::world::CROP_ISLAND
+            {
+                let (wild, brought) = nig_core::appearance::island_crops(&self.sim.people, isl);
+                let text = nig_core::crops::short_list(wild, brought);
+                rows[18].1 = text;
+            }
             rows[2].1 = format!("{:.0} m", t.elevation);
             if !t.is_ocean() {
                 rows[3].1 = format!("{:.1} °C", self.sim.weather.temp_at(t.elevation));
@@ -1153,13 +1162,14 @@ impl App {
                 }
                 if let Some(g) = self.sim.people.gardens.iter().find(|g| g.tile == i as u32) {
                     let doy = self.sim.day_of_year();
+                    let plant = g.plant().name();
                     rows[17].1 = match g.stage(doy) {
-                        "ripe" => format!("Garten · reif, {:.0} Rationen", g.ripe),
+                        "ripe" => format!("Garten ({plant}) · reif, {:.0} Rationen", g.ripe),
                         "growing" | "sprout" => {
-                            format!("Garten · wächst ({:.0} %)", g.growth * 100.0)
+                            format!("Garten ({plant}) · wächst ({:.0} %)", g.growth * 100.0)
                         }
-                        "stubble" => "Garten · abgeerntet".to_string(),
-                        _ => "Garten · wartet auf das Frühjahr".to_string(),
+                        "stubble" => format!("Garten ({plant}) · abgeerntet"),
+                        _ => format!("Garten ({plant}) · wartet auf das Frühjahr"),
                     };
                 }
                 if let Some(c) = self.sim.people.camps.iter().find(|c| c.tile == i as u32) {

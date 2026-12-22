@@ -326,6 +326,45 @@ aktualisiert: 2026-12-22T14:00Z
 | 22.12.2026 | Besuche gebaut (Claude), Commit `3a5a1d2`, Übergabe an Dennis | Workspace-Tests grün, Probe Seed 2024 × 100 Jahre |
 | 22.12.2026 | Angenommen durch Merge PR #36 (`7b7535d`), Dennis | – (Merge ist Annahme, kein Test) |
 
+## Paket P5 – Nutzpflanzen je Insel
+
+```yaml devhub-paket
+id: P5
+titel: "Inseln verschieden wie auf der Erde, Schritt 1: Nutzpflanzen, Saatgut reist mit Menschen (v0.25.0)"
+agent: claude
+zustand: uebergabe
+naechster: dennis
+haengt_ab_von: [P4]
+branch: claude/vibrant-meitner-8r0hoc
+commit: ea952ccc84924d03c294915d46cbba22b082670c
+revier: [Cargo.toml, Cargo.lock, crates/core/src/crops.rs, crates/core/src/lib.rs, crates/core/src/world.rs, crates/core/src/people.rs, crates/core/src/people/gardens.rs, crates/core/src/people/voyages.rs, crates/core/src/appearance.rs, crates/core/src/sim.rs, crates/core/tests/people.rs, crates/core/tests/simulation.rs, crates/app/src/main.rs, crates/app/src/view.rs, docs/CHANGELOG.md, docs/ROADMAP.md, docs/gestaltung.md, decisions/0013-islands-differ-like-the-earth.md, versionsstand.md]
+pruefstufe: getestet
+tests:
+  - befehl: "cargo fmt --all --check; cargo clippy --release --all-targets -- -D warnings; cargo test --release --workspace -- --test-threads=2"
+    datum: 2026-12-22
+    umgebung: Cloud-Container (Linux)
+    ergebnis: "alles grün, neu islands_have_their_own_crops und seeds_travel_with_people; Einzelinsel-Referenzwert unverändert"
+    erfolgreich: true
+  - befehl: "SEEDS=2024 YEARS=100 cargo test --release -p nig-core --test zz_voyage -- --ignored --nocapture"
+    datum: 2026-12-22
+    umgebung: Cloud-Container (Linux)
+    ergebnis: "Siedler bringen Knollen nach Möweneiland und Sonnenwerder; Feld-Kasten zeigt „Getreide, Hülsen +Knollen“ (Bildschirmfoto Seed 2024, Jahr 51, Feld 73,36)"
+    erfolgreich: true
+frage: null
+aktualisiert: 2026-12-22T18:00Z
+```
+
+- **Problem:** Alle Inseln waren gleich; Fracht und Tausch hatten keinen Sinn (Dennis, 22.12.2026: „es soll ja mal wie auf der echten Erde sein“ → ADR 0013).
+- **Funktioniert:** Drei Nutzpflanzen (Knollen, Wildgetreide, Hülsenfrüchte) mit eigenem Feuchte-/Wärmebedarf und Ertrag; wildes Vorkommen je Insel aus Strom `nutzpflanzen` (Startinsel immer Knollen); Gärten säen nur Verfügbares, jedes Frühjahr die passendste Art; Saatgut reist bei Umzug, Besuch und Heimkehr mit; Chronik meldet Neues; Feld-Kasten „Nutzpflanzen“; Gartenbild je Pflanze mit Rückfall. Spielstand-Format 23.
+- **Offen:** Gartenbilder je Pflanze (Codex, gestaltung 16.14); Schritt 2 Rohstoffe nach Geologie; Schritt 3 Tausch.
+- **Nächster Schritt:** Dennis prüft und übernimmt den PR; danach baut die Release-Pipeline v0.25.0.
+- **Verantwortlich:** Claude → Dennis · **Branch/Commit:** siehe Block · **Tests:** siehe Block.
+
+### Verlauf P5
+| Datum | Änderung | Test |
+| --- | --- | --- |
+| 22.12.2026 | Nutzpflanzen gebaut (Claude), Commit `ea952cc`, Übergabe an Dennis | Workspace-Tests grün, Probe Seed 2024 × 100 Jahre |
+
 ## Historie
 
 Inhalt von `versionsstand.md` bis 22.11.2026, **unverändert übernommen**:

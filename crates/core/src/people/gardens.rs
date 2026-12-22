@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use super::camps::{Effects, free, xy_text};
 use super::{NewsKind, People, PeopleNews, Sex, cheb, standable};
 use crate::climate::Weather;
-use crate::math::clamp01;
+use crate::crops::{self, Crop};
 use crate::rng::Rng;
 use crate::world::World;
 
@@ -54,6 +54,63 @@ pub struct Garden {
     pub ripe: f32,
     /// Letzter Tag, an dem jemand gesät, gejätet oder geerntet hat.
     pub tended_day: u64,
+    /// Was hier wächst (Bit von `crops::Crop`), seit Format 23; ältere Gärten
+    /// trugen Knollen.
+    #[serde(default = "tuber")]
+    pub crop: u8,
+}
+
+fn tuber() -> u8 {
+    Crop::Tuber.bit()
+}
+
+impl Garden {
+    /// Die Pflanze in diesem Garten.
+    pub fn plant(&self) -> Crop {
+        Crop::from_bit(self.crop).unwrap_or(Crop::Tuber)
+    }
+}
+
+/// Nutzpflanzen, die auf einer Insel wachsen können: wild oder eingeführt.
+pub(super) fn available(people: &People, world: &World, island: Option<u32>) -> u8 {
+    let Some(id) = island else {
+        return 0;
+    };
+    let wild = world
+        .islands
+        .iter()
+        .find(|i| i.id == id)
+        .map(|i| i.crops)
+        .unwrap_or(0);
+    let brought = people
+        .crops_brought
+        .iter()
+        .filter(|b| b.0 == id)
+        .fold(0, |a, b| a | b.1);
+    wild | brought
+}
+
+/// Saatgut aus den Gärten eines Lagers kommt mit auf eine andere Insel.
+/// Liefert, was dort neu ist.
+pub(super) fn carry_seeds(
+    people: &mut People,
+    world: &World,
+    from_camp: u32,
+    to_island: u32,
+) -> u8 {
+    let grown = people
+        .gardens
+        .iter()
+        .filter(|g| g.camp == from_camp && from_camp != 0)
+        .fold(0u8, |a, g| a | g.crop);
+    let new = grown & !available(people, world, Some(to_island));
+    if new != 0 {
+        match people.crops_brought.iter_mut().find(|b| b.0 == to_island) {
+            Some(b) => b.1 |= new,
+            None => people.crops_brought.push((to_island, new)),
+        }
+    }
+    new
 }
 
 impl Garden {
@@ -133,6 +190,11 @@ pub(super) fn garden_day(
             if have >= MAX_GARDENS || have * PEOPLE_PER_GARDEN >= members.max(1) {
                 continue;
             }
+            // Ohne Nutzpflanze auf der Insel gibt es nichts zu säen.
+            let avail = available(people, world, world.island_at(ctile as usize).map(|i| i.id));
+            if avail == 0 {
+                continue;
+            }
             // Wer ist am Lager und könnte säen?
             let Some(k) = (0..people.list.len())
                 .filter(|&k| {
@@ -161,6 +223,8 @@ pub(super) fn garden_day(
             let Some(tile) = garden_spot(world, people, ctile) else {
                 continue;
             };
+            let crop = crops::best(avail, world.tiles[tile as usize].moisture_fraction())
+                .unwrap_or(Crop::Tuber);
             people.next_garden += 1;
             let first = people.gardens.is_empty() && people.next_garden == 1;
             people.gardens.push(Garden {
@@ -172,6 +236,7 @@ pub(super) fn garden_day(
                 growth: 0.0,
                 ripe: 0.0,
                 tended_day: day,
+                crop: crop.bit(),
             });
             effects.clears.push(tile);
             let at = xy_text(world, tile);
@@ -183,9 +248,12 @@ pub(super) fn garden_day(
             p.note(
                 now,
                 if first {
-                    format!("Steckt bei {at} Knollen und Samen in den Boden – der erste Garten.")
+                    format!(
+                        "Rodet bei {at} ein Stück Land und {} – der erste Garten.",
+                        crop.sowing()
+                    )
                 } else {
-                    format!("Legt bei {at} einen Garten an.")
+                    format!("Legt bei {at} einen Garten an: {}.", crop.name())
                 },
             );
             let name = p.name.clone();
@@ -194,10 +262,14 @@ pub(super) fn garden_day(
                 tile,
                 text: if first {
                     format!(
-                        "Der erste Garten der Insel: {name} rodet bei {at} ein Stück Land und steckt Knollen und Samen in den Boden."
+                        "Der erste Garten der Insel: {name} rodet bei {at} ein Stück Land und {}.",
+                        crop.sowing()
                     )
                 } else {
-                    format!("{name} legt bei {at} einen weiteren Garten an.")
+                    format!(
+                        "{name} legt bei {at} einen weiteren Garten an ({}).",
+                        crop.name()
+                    )
                 },
             });
         }
@@ -225,10 +297,15 @@ pub(super) fn garden_day(
             .iter()
             .map(|&k| people.list[k].farming)
             .fold(0.0f32, f32::max);
+        let avail = available(people, world, world.island_at(gtile as usize).map(|i| i.id));
         let g = &mut people.gardens[gi];
         let mut worked = false;
         if (SOW_FROM..=SOW_TO).contains(&doy) && !g.sown && !workers.is_empty() {
-            // Säen: das Feld wieder freimachen
+            // Säen: das Feld wieder freimachen – mit der Art, die hier am
+            // meisten verspricht (auch eine mitgebrachte).
+            if let Some(c) = crops::best(avail, world.tiles[gtile as usize].moisture_fraction()) {
+                g.crop = c.bit();
+            }
             g.sown = true;
             g.growth = 0.0;
             g.tended_day = day;
@@ -237,8 +314,9 @@ pub(super) fn garden_day(
         } else if g.sown && doy > SOW_TO && doy < RIPE_DAY {
             let t = &world.tiles[gtile as usize];
             let temp = weather.temp_at(t.elevation);
-            let water = clamp01((t.moisture_fraction() - 0.1) / 0.3);
-            let warm = if temp > 6.0 { 1.0 } else { 0.2 };
+            let plant = g.plant();
+            let water = plant.water(t.moisture_fraction());
+            let warm = plant.warmth(temp);
             // Jäten: alle paar Tage jemand
             if !workers.is_empty() && day >= g.tended_day + 4 {
                 g.tended_day = day;
@@ -257,7 +335,8 @@ pub(super) fn garden_day(
                 };
             g.growth = (g.growth + 0.012 * water * warm * tended).min(1.0);
         } else if g.sown && doy == RIPE_DAY {
-            g.ripe = g.growth * GARDEN_YIELD * (0.4 + 0.6 * skill.max(0.1));
+            g.ripe =
+                g.growth * GARDEN_YIELD * g.plant().yield_factor() * (0.4 + 0.6 * skill.max(0.1));
             g.sown = false;
         }
         if g.ripe > 0.0 && (RIPE_DAY..=HARVEST_TO).contains(&doy) && !workers.is_empty() {
@@ -272,14 +351,18 @@ pub(super) fn garden_day(
             worked = true;
             if take > 0.0 && g.ripe <= 0.5 {
                 people.harvests += 1;
-                let total = g.growth * GARDEN_YIELD * (0.4 + 0.6 * skill.max(0.1));
+                let total = g.growth
+                    * GARDEN_YIELD
+                    * g.plant().yield_factor()
+                    * (0.4 + 0.6 * skill.max(0.1));
                 if people.harvests == 1 {
                     news.push(PeopleNews {
                         kind: NewsKind::Harvest,
                         tile: gtile,
                         text: format!(
-                            "Die erste Ernte der Insel: Am Lagerplatz bei {} kommen Knollen und Samen für {:.0} Tage in den Vorrat.",
+                            "Die erste Ernte der Insel: Am Lagerplatz bei {} kommen {} für {:.0} Tage in den Vorrat.",
                             xy_text(world, ctile),
+                            g.plant().name(),
                             total
                         ),
                     });

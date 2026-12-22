@@ -1062,3 +1062,103 @@ fn visitors_bring_knowledge_home() {
     let back = Simulation::from_json(&sim.to_json()).unwrap();
     assert_eq!(back.people.visits, sim.people.visits);
 }
+
+// ---------- v0.25: Nutzpflanzen ----------
+
+/// Jede größere Insel hat eigene Nutzpflanzen; die größte immer mindestens
+/// eine. Gärten säen nur, was auf ihrer Insel wächst.
+#[test]
+fn islands_have_their_own_crops() {
+    use nig_core::world::{CROP_ISLAND, Shape};
+    let arch = Simulation::with_shape(2024, 160, 160, Shape::Archipelago);
+    let big: Vec<_> = arch
+        .world
+        .islands
+        .iter()
+        .filter(|i| i.tiles >= CROP_ISLAND)
+        .collect();
+    assert!(big.len() >= 3);
+    let largest = big.iter().max_by_key(|i| i.tiles).unwrap();
+    assert_ne!(largest.crops, 0);
+    // Nicht überall dasselbe
+    assert!(big.iter().any(|i| i.crops != largest.crops));
+    let back = Simulation::from_json(&arch.to_json()).unwrap();
+    let crops = |s: &Simulation| s.world.islands.iter().map(|i| i.crops).collect::<Vec<_>>();
+    assert_eq!(crops(&back), crops(&arch));
+
+    let sim = settled(7, 40);
+    for g in &sim.people.gardens {
+        let isl = sim.world.island_at(g.tile as usize).unwrap();
+        assert_ne!(
+            isl.crops & g.crop,
+            0,
+            "Garten mit einer Pflanze, die es hier nicht gibt"
+        );
+    }
+}
+
+/// Saatgut wandert nur mit Menschen: Wer aus einem Lager mit Gärten übers Meer
+/// fährt, bringt die Pflanze auf die andere Insel.
+#[test]
+fn seeds_travel_with_people() {
+    use nig_core::crops::Crop;
+    use nig_core::people::Garden;
+    let (mut sim, home) = coastal_couples(63);
+    let grain = Crop::Grain.bit();
+    for isl in &mut sim.world.islands {
+        isl.crops = if isl.id == home { grain } else { 0 };
+    }
+    for _ in 0..20 {
+        sim.advance_years(1);
+        if sim.people.crops_brought.iter().any(|b| b.1 & grain != 0) {
+            break;
+        }
+        // Jedes Lager der Heimatinsel bekommt einen Getreidegarten.
+        let w = &sim.world;
+        let camps: Vec<(u32, u32)> = sim
+            .people
+            .camps
+            .iter()
+            .filter(|c| {
+                !c.abandoned
+                    && w.island_at(c.tile as usize).map(|i| i.id) == Some(home)
+                    && !sim.people.gardens.iter().any(|g| g.camp == c.id)
+            })
+            .map(|c| (c.id, c.tile))
+            .collect();
+        for (cid, ctile) in camps {
+            let tile = w
+                .neighbors(ctile as usize)
+                .find(|&j| !w.tiles[j].is_ocean())
+                .unwrap() as u32;
+            let g = Garden {
+                id: 9000 + cid,
+                tile,
+                camp: cid,
+                founded_hours: sim.time_hours,
+                sown: false,
+                growth: 0.0,
+                ripe: 0.0,
+                tended_day: sim.time_hours / 24,
+                crop: grain,
+            };
+            sim.people.gardens.push(g);
+        }
+    }
+    let brought = sim
+        .people
+        .crops_brought
+        .iter()
+        .find(|b| b.1 & grain != 0)
+        .expect("kein Saatgut übers Meer gekommen");
+    assert_ne!(brought.0, home);
+    assert!(
+        sim.journal
+            .events
+            .iter()
+            .any(|e| e.message.contains("Saatgut von Wildgetreide")),
+        "Chronik meldet das Saatgut nicht"
+    );
+    let back = Simulation::from_json(&sim.to_json()).unwrap();
+    assert_eq!(back.people.crops_brought, sim.people.crops_brought);
+}

@@ -497,6 +497,10 @@ pub struct People {
     /// Besuche auf anderen Inseln (seit Format 22).
     #[serde(default)]
     pub visits: u32,
+    /// Von Menschen eingeführte Nutzpflanzen je Insel: (Insel, Bits), seit
+    /// Format 23.
+    #[serde(default)]
+    pub crops_brought: Vec<(u32, u8)>,
 }
 
 const FEMALE_NAMES: [&str; 30] = [
