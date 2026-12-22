@@ -412,26 +412,26 @@ aktualisiert: 2026-12-22T23:00Z
 id: P7
 titel: "Inseln verschieden wie auf der Erde, Schritt 3: Tausch bei Besuchen (v0.27.0)"
 agent: claude
-zustand: in_arbeit
-naechster: claude
+zustand: uebergabe
+naechster: dennis
 haengt_ab_von: [P6]
 branch: claude/vibrant-meitner-8r0hoc
-commit: null
+commit: db68e0c80075a17f2f5eab7311c24b3b6d98348e
 revier: [Cargo.toml, Cargo.lock, crates/core/src/people.rs, crates/core/src/people/supplies.rs, crates/core/src/people/voyages.rs, crates/core/src/sim.rs, crates/core/tests/people.rs, crates/core/tests/simulation.rs, docs/CHANGELOG.md, docs/ROADMAP.md, decisions/0013-islands-differ-like-the-earth.md, versionsstand.md]
 pruefstufe: getestet
 tests:
   - befehl: "cargo fmt --all --check; cargo clippy --release --all-targets -- -D warnings; cargo test --release --workspace -- --test-threads=2"
-    datum: 2026-12-23
+    datum: 2026-12-22
     umgebung: Cloud-Container (Linux)
     ergebnis: "alles grün, neu islands_trade_what_the_other_lacks; Einzelinsel-Referenzwert unverändert"
     erfolgreich: true
   - befehl: "zz_voyage-Probe Seeds 2024, 2025, 2027, 2028, 2029 (80/100 Jahre)"
-    datum: 2026-12-23
+    datum: 2026-12-22
     umgebung: Cloud-Container (Linux)
     ergebnis: "Seed 2024: 38 Menschen auf 3 Inseln (v0.26: 9); 2025: 53 auf 3; 2029: 60 auf 4; 2028 unverändert; 2027 stirbt fast aus (nur 1 Tausch, kleine Bevölkerung). 4–5 Tauschmeldungen je 100 Jahre"
     erfolgreich: true
 frage: null
-aktualisiert: 2026-12-23T00:30Z
+aktualisiert: 2026-12-22T23:30Z
 ```
 
 - **Problem:** Inseln unterschieden sich in Pflanzen und Rohstoffen, aber nur zufällige Besuche brachten etwas hinüber (ADR 0013, Schritt 3).
@@ -443,7 +443,7 @@ aktualisiert: 2026-12-23T00:30Z
 ### Verlauf P7
 | Datum | Änderung | Test |
 | --- | --- | --- |
-| 23.12.2026 | Tausch gebaut (Claude) | Workspace-Tests grün, Probe 5 Seeds |
+| 22.12.2026 | Tausch gebaut (Claude), Commit `db68e0c`, Übergabe an Dennis | Workspace-Tests grün, Probe 5 Seeds |
 
 ## Historie
 
