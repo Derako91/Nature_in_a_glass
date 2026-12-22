@@ -412,8 +412,8 @@ aktualisiert: 2026-12-22T23:00Z
 id: P7
 titel: "Inseln verschieden wie auf der Erde, Schritt 3: Tausch bei Besuchen (v0.27.0)"
 agent: claude
-zustand: uebergabe
-naechster: dennis
+zustand: erledigt
+naechster: keiner
 haengt_ab_von: [P6]
 branch: claude/vibrant-meitner-8r0hoc
 commit: db68e0c80075a17f2f5eab7311c24b3b6d98348e
@@ -431,19 +431,20 @@ tests:
     ergebnis: "Seed 2024: 38 Menschen auf 3 Inseln (v0.26: 9); 2025: 53 auf 3; 2029: 60 auf 4; 2028 unverändert; 2027 stirbt fast aus (nur 1 Tausch, kleine Bevölkerung). 4–5 Tauschmeldungen je 100 Jahre"
     erfolgreich: true
 frage: null
-aktualisiert: 2026-12-22T23:30Z
+aktualisiert: 2026-12-22T21:10Z
 ```
 
 - **Problem:** Inseln unterschieden sich in Pflanzen und Rohstoffen, aber nur zufällige Besuche brachten etwas hinüber (ADR 0013, Schritt 3).
 - **Funktioniert:** Tauschfahrten, wenn drüben etwas fehlt (Rohstoff, Saatgut, Vorräte bei Knappheit); beide Seiten geben, was der anderen fehlt; Chronik meldet ersten Tausch je Inselpaar und Neues; Heimkehr-Sätze in Einzahl korrekt. Spielstand-Format 25.
 - **Offen:** Anzeige des Tauschs in der Oberfläche (z. B. Zähler im Insel-Kasten), falls gewünscht.
-- **Nächster Schritt:** Dennis prüft und übernimmt den PR; danach baut die Release-Pipeline v0.27.0.
+- **Nächster Schritt:** – (abgeschlossen; ADR 0013 umgesetzt)
 - **Verantwortlich:** Claude → Dennis · **Branch/Commit:** siehe Block · **Tests:** siehe Block.
 
 ### Verlauf P7
 | Datum | Änderung | Test |
 | --- | --- | --- |
 | 22.12.2026 | Tausch gebaut (Claude), Commit `db68e0c`, Übergabe an Dennis | Workspace-Tests grün, Probe 5 Seeds |
+| 22.12.2026 | Angenommen durch Merge PR #39 (`5ef02e9`), Dennis | – (Merge ist Annahme, kein Test) |
 
 ## Historie
 
