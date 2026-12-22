@@ -509,6 +509,39 @@ tests: []
 | --- | --- | --- |
 | 2026-12-22 | Langfristiges Ziel ergänzt | Dokumentation |
 
+## Paket GB5 – Baum und Busch im Vergleich
+
+```yaml devhub-paket
+id: GB5
+titel: Baum und Busch im Vergleich
+agent: codex
+zustand: uebergabe
+naechster: dennis
+haengt_ab_von: []
+branch: codex/vegetation-vergleich
+commit: 68828213a9015f0bec0887396c58d03acd7eceae
+revier: [art/nature/vegetation-ab/**, versionsstand.md]
+pruefstufe: getestet
+tests:
+  - befehl: "cd art/nature/vegetation-ab && bash vergleich.sh && python check.py"
+    datum: 2026-12-22
+    umgebung: Linux Cloud
+    ergebnis: "Maße und Alpha geprüft, geringere Konturverhältnisse in beiden Stufen"
+    erfolgreich: true
+```
+
+- **Problem:** Kleinteilige Vegetationskonturen.
+- **Funktioniert:** Vergleichsblatt mit Haupt- und Fernansichten.
+- **Offen / nächster Schritt:** Dennis beurteilt Kronenform. Bewegung im Spiel ungeprüft.
+- **Verantwortlich / Branch+Commit:** Codex, codex/vegetation-vergleich, 6882821
+- **Tests:** Export und Konturvergleich bestanden.
+
+### Verlauf
+
+| Datum | Änderung | Prüfung |
+| --- | --- | --- |
+| 2026-12-22 | Entwurf vorgelegt | Bildvergleich |
+
 ## Historie
 
 Inhalt von `versionsstand.md` bis 22.11.2026, **unverändert übernommen**:
