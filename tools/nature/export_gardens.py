@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ART = ROOT / 'art/nature/garden-style-b'
 GROUND = ROOT / 'assets/nature/ground'
 STAGES = ['bare', 'sprout', 'growing', 'ripe', 'stubble']
+CROPS = ['tuber', 'grain', 'legume']
 
 
 def sha(path):
@@ -65,13 +66,36 @@ def export():
         entries.append({'id': f'garden_{stage}', 'group': 'ground', 'size': [128, 64],
                         'anchor': [64, 32], 'display_size': [64, 32], 'variants': 4,
                         'resolution_scale': 2, 'frames': 1, 'status': 'garden_style_b_draft', 'files': files})
+    # Dieselben Reihenrichtungen pro Variante über alle Wachstumsphasen.
+    crops = Image.open(ART / 'sources/crops.png').convert('RGB')
+    assert crops.size == (1254, 1254)
+    proof = Image.new('RGB', (384, 192), '#526343')
+    for col, crop in enumerate(CROPS):
+        for row, stage in enumerate(STAGES[1:4]):
+            x, y = col * 418, row * 418
+            cell = crops.crop((x+4, y+4, x+414, y+414))
+            key = f'garden_{crop}_{stage}'
+            files = []
+            for v in range(4):
+                # Vier oder fünf Reihen, jeweils in beiden Beetachsen.
+                tile = cell if v < 2 else cell.crop((0, 40, 330, 370))
+                if v % 2:
+                    tile = tile.transpose(Image.Transpose.ROTATE_90)
+                texture = tile.resize((256, 256), Image.Resampling.LANCZOS)
+                image = project(texture, cfg)
+                files.append(f'{key}_{v}.png')
+                image.save(GROUND / files[-1])
+                if v == 0:
+                    proof.paste(image, (128*col, 64*row), image)
+            entries.append(dict(entries[row+1], id=key, files=files))
+    proof.save(ART / 'crops.png')
     path = GROUND / 'manifest.json'
     manifest = json.loads(path.read_text()) if path.exists() else {'version': 1, 'assets': []}
     manifest['assets'] = [a for a in manifest['assets'] if not a['id'].startswith('garden_')] + entries
     path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2)+'\n')
     (ART / 'export.json').write_text(json.dumps({'files': records, 'visual_approval': 'pending'}, indent=2)+'\n')
     board.convert('RGB').save(ART / 'contact.png')
-    print('20 Gartenbilder, ganze 128×64-Raute, Weltmaß 64×32, gemeinsame Beetmaske.')
+    print('20 Grundbilder und 36 Nutzpflanzenbilder, ganze 128×64-Raute, Weltmaß 64×32, gemeinsame Beetmaske.')
 
 
 if __name__ == '__main__':
