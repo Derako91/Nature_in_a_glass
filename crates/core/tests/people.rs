@@ -1053,9 +1053,10 @@ fn visitors_bring_knowledge_home() {
     assert!(sim.people.visits > 0, "niemand ist zu Besuch gefahren");
     assert!(learned(&sim), "kein Gast hat drüben etwas gelernt");
     assert!(
-        sim.journal.events.iter().any(|e| e
-            .message
-            .contains("Drüben haben sie gelernt, Tongefäße zu brennen")),
+        sim.journal
+            .events
+            .iter()
+            .any(|e| e.message.contains("gelernt, Tongefäße zu brennen")),
         "keine Heimkehr mit neuem Wissen in der Chronik"
     );
     // Wer heimgekehrt ist, ist nicht mehr zu Besuch – auch nach Speichern und Laden.
@@ -1246,4 +1247,136 @@ fn flint_travels_and_runs_out() {
     }
     sim.advance_days(3);
     assert!(!sim.people.supplies.iter().any(|x| x.until_day <= day + 1));
+}
+
+/// Zwei bewohnte Inseln in Sichtweite: Paare an der Küste der größten Insel
+/// (`home`), Gastgeber mit allen Werkzeugen auf der nächsten anderen.
+fn two_islands(home_tools: u8) -> (Simulation, u32, u32) {
+    let mut sim = {
+        let (sim, _) = coastal_couples(home_tools);
+        sim
+    };
+    let w = &sim.world;
+    let home = w.islands.iter().max_by_key(|i| i.tiles).unwrap().id;
+    let (hx, hy) = {
+        let p = &sim.people.list[0];
+        let (x, y) = w.xy(p.tile as usize);
+        (x as i32, y as i32)
+    };
+    // Gastgeber auf der nächsten anderen Insel, weg vom Ufer
+    let host_tile = (0..w.tiles.len())
+        .filter(|&i| {
+            !w.tiles[i].is_ocean()
+                && w.tiles[i].surface_water <= 5.0
+                && w.island_at(i)
+                    .is_some_and(|x| x.id != home && x.tiles >= 40)
+                && w.neighbors(i).all(|j| !w.tiles[j].is_ocean())
+        })
+        .min_by_key(|&i| {
+            let (x, y) = w.xy(i);
+            (x as i32 - hx).abs().max((y as i32 - hy).abs())
+        })
+        .unwrap();
+    let host_island = w.island_at(host_tile).unwrap().id;
+    let (x, y) = w.xy(host_tile);
+    sim.apply(Intervention::PeopleArrive { at: Some((x, y)) });
+    for p in &mut sim.people.list {
+        if sim.world.island_at(p.tile as usize).map(|i| i.id) == Some(host_island) {
+            p.tools = 63;
+            p.age_days = p.age_days.min(30 * 365);
+        } else {
+            p.seen |= 1 << host_island;
+        }
+    }
+    (sim, home, host_island)
+}
+
+/// Ein Auslegerboot am Ufer beim Lager der Heimatinsel, falls keins da ist.
+fn boat_at_home(sim: &mut Simulation, home: u32) {
+    use nig_core::people::BigBoat;
+    let w = &sim.world;
+    let Some(camp) = sim
+        .people
+        .camps
+        .iter()
+        .find(|c| !c.abandoned && w.island_at(c.tile as usize).map(|i| i.id) == Some(home))
+        .map(|c| c.tile)
+    else {
+        return;
+    };
+    if sim
+        .people
+        .big_boats
+        .iter()
+        .any(|b| w.island_at(b.tile as usize).map(|i| i.id) == Some(home))
+    {
+        return;
+    }
+    let shore = (0..w.tiles.len())
+        .filter(|&i| {
+            !w.tiles[i].is_ocean()
+                && w.island_at(i).map(|x| x.id) == Some(home)
+                && w.neighbors(i).any(|j| w.tiles[j].is_ocean())
+        })
+        .min_by_key(|&i| {
+            let (a, b) = (w.xy(i), w.xy(camp as usize));
+            (a.0 as i32 - b.0 as i32)
+                .abs()
+                .max((a.1 as i32 - b.1 as i32).abs())
+        })
+        .unwrap() as u32;
+    let now = sim.time_hours;
+    sim.people.big_boats.push(BigBoat {
+        tile: shore,
+        built_hours: now,
+        condition: 1.0,
+    });
+}
+
+// ---------- v0.27: Tausch ----------
+
+/// Fehlt daheim Feuerstein und gibt es ihn beim Nachbarn, fährt man hinüber
+/// und holt ihn – im Tausch gegen das, was drüben fehlt.
+#[test]
+fn islands_trade_what_the_other_lacks() {
+    use nig_core::materials::Material;
+    let (flint, clay) = (Material::Flint.bit(), Material::Clay.bit());
+    let (mut sim, home, host) = two_islands(63);
+    for isl in &mut sim.world.islands {
+        isl.materials = if isl.id == home {
+            clay
+        } else if isl.id == host {
+            flint
+        } else {
+            0
+        };
+    }
+    for p in &mut sim.people.list {
+        p.tools = 63;
+    }
+    let traded = |sim: &Simulation| {
+        sim.journal
+            .events
+            .iter()
+            .any(|e| e.message.contains("nehmen sie Feuerstein"))
+    };
+    for day in 0..25 * 365 {
+        sim.advance_days(1);
+        if traded(&sim) {
+            break;
+        }
+        if day % 365 == 0 {
+            boat_at_home(&mut sim, home);
+        }
+    }
+    assert!(traded(&sim), "kein Feuerstein eingetauscht");
+    assert!(sim.people.trades > 0);
+    assert!(
+        sim.people
+            .supplies
+            .iter()
+            .any(|s| s.island == home && s.material == flint)
+    );
+    let back = Simulation::from_json(&sim.to_json()).unwrap();
+    assert_eq!(back.people.trades, sim.people.trades);
 }

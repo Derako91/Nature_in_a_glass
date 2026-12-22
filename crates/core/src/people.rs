@@ -506,6 +506,12 @@ pub struct People {
     /// Mitgebrachte Rohstoffe (seit Format 24).
     #[serde(default)]
     pub supplies: Vec<supplies::Supply>,
+    /// Besuche, bei denen getauscht wurde (seit Format 25).
+    #[serde(default)]
+    pub trades: u32,
+    /// Inselpaare (kleinere, größere Nummer), die schon getauscht haben.
+    #[serde(default)]
+    pub trade_routes: Vec<(u32, u32)>,
 }
 
 const FEMALE_NAMES: [&str; 30] = [

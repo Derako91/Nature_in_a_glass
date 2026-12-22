@@ -47,8 +47,9 @@ pub fn has(people: &People, world: &World, tile: u32, m: Material, day: u64) -> 
 }
 
 /// Wer von `from_island` nach `to_island` fährt, nimmt einen Vorrat der
-/// Rohstoffe mit, die man drüben nicht findet und für die man das Werkzeug
-/// kennt (`tools`: Bits der Werkzeuge der Mitfahrenden). Liefert, was neu ist.
+/// Rohstoffe mit, die man drüben nicht findet und für die jemand das Werkzeug
+/// kennt (`tools`: Bits der Werkzeuge von Gebenden und Nehmenden). Liefert
+/// (was drüben neu ist, was überhaupt mitging – auch Nachschub).
 pub(super) fn carry(
     people: &mut People,
     world: &World,
@@ -56,27 +57,19 @@ pub(super) fn carry(
     to_island: u32,
     tools: u8,
     day: u64,
-) -> u8 {
+) -> (u8, u8) {
     let have = materials_on(people, world, from_island, day);
     let there = materials_on(people, world, Some(to_island), day);
-    let found_there = world
-        .islands
-        .iter()
-        .find(|i| i.id == to_island)
-        .map(|i| i.materials)
-        .unwrap_or(0);
-    let mut new = 0;
+    let found_there = found(world, to_island);
+    let (mut new, mut given) = (0, 0);
     for m in MATERIALS {
-        let needed = match m {
-            Material::Flint => super::Tool::Axe,
-            Material::Clay => super::Tool::Pot,
-        };
-        if have & m.bit() == 0 || found_there & m.bit() != 0 || tools & needed.bit() == 0 {
+        if have & m.bit() == 0 || found_there & m.bit() != 0 || tools & tool_for(m).bit() == 0 {
             continue;
         }
         if there & m.bit() == 0 {
             new |= m.bit();
         }
+        given |= m.bit();
         // Vorrat auffrischen
         let until = day + SUPPLY_YEARS * 365;
         match people
@@ -92,7 +85,46 @@ pub(super) fn carry(
             }),
         }
     }
-    new
+    (new, given)
+}
+
+/// Wofür man den Rohstoff braucht.
+pub(super) fn tool_for(m: Material) -> super::Tool {
+    match m {
+        Material::Flint => super::Tool::Axe,
+        Material::Clay => super::Tool::Pot,
+    }
+}
+
+/// Was auf einer Insel von Natur aus vorkommt.
+pub(super) fn found(world: &World, island: u32) -> u8 {
+    world
+        .islands
+        .iter()
+        .find(|i| i.id == island)
+        .map(|i| i.materials)
+        .unwrap_or(0)
+}
+
+/// Rohstoffe, die man auf `to` braucht (Werkzeug bekannt), die dort fehlen
+/// oder bald ausgehen, und die es auf `from` gibt.
+pub(super) fn needed(
+    people: &People,
+    world: &World,
+    from: u32,
+    to: u32,
+    tools: u8,
+    day: u64,
+) -> u8 {
+    let have = materials_on(people, world, Some(from), day);
+    // Was in einem Jahr noch da ist
+    let soon = materials_on(people, world, Some(to), day + 365);
+    MATERIALS
+        .iter()
+        .filter(|m| tools & tool_for(**m).bit() != 0)
+        .fold(0, |a, m| a | m.bit())
+        & have
+        & !soon
 }
 
 /// Ein Tag: aufgebrauchte Vorräte melden und entfernen.

@@ -31,3 +31,12 @@ Feuerstein und Ton sind umgesetzt, Erz folgt mit den Metallzeiten. Je Insel ents
 
 Zu Rohstoffen, die es auf einer Insel nicht gibt, kommt ein **Vorrat**. Ihn bringt mit, wer übersetzt und das zugehörige Werkzeug kennt. Er reicht sechs Jahre, und jede weitere Überfahrt frischt ihn auf. Ohne Rohstoff wird das Werkzeug nicht erfunden und wirkt nicht (Beil: doppelte Holzlast; Gefäß: langsameres Verderben). Das Wissen geht dabei nicht verloren. So haben Besuche schon vor dem eigentlichen Tausch (Schritt 3) einen Nutzen, den man im Spiel sieht.
 
+## Nachtrag v0.27.0 (Schritt 3)
+
+Der Tausch ist umgesetzt. Ein Lager fährt mit der Tausch-Chance (0,006 je Tag statt 0,001) zu Besuch, wenn beim Nachbarn etwas zu holen ist:
+- ein Rohstoff, den man daheim kennt, braucht und in einem Jahr nicht mehr hätte,
+- eine Gartenpflanze, die daheim fehlt,
+- Vorräte, wenn man selbst knapp ist (unter 20 Rationen) und drüben reichlich da ist (über 80).
+
+Beim Hinweg geben die Gäste, beim Rückweg die Gastgeber. Es geht jeweils, was der anderen Seite fehlt, Vorräte bis zur Bootsladung. In die Chronik kommen nur der erste Tausch je Inselpaar und Fahrten, die etwas Neues bringen. Statistik: `People.trades`, `People.trade_routes`. Damit sind die drei Schritte dieses ADR umgesetzt. Erz folgt mit den Metallzeiten.
+

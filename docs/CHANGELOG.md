@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.27.0 – Tausch zwischen den Inseln
+
+**Neu**
+- **Tauschfahrten:** Gibt es auf einer Nachbarinsel etwas, das daheim fehlt oder bald ausgeht (Feuerstein, Ton, Saatgut, Vorräte bei Hunger), fährt man viel öfter hinüber: etwa zweimal im Jahr statt alle drei Jahre.
+- **Beide Seiten geben, was der anderen fehlt:** Die Gäste bringen Rohstoffe, Saatgut und von ihrem Überfluss Vorräte mit, wenn die Gastgeber knapp sind. Bei der Heimkehr bekommen sie, was es daheim nicht gibt. Ein Rohstoff zählt auch dann, wenn ihn nur die Empfänger zu nutzen wissen.
+- **Chronik:** Der erste Tausch zwischen zwei Inseln wird gemeldet („Zum ersten Mal tauschen Robbeninsel und Möweneiland: … Hinüber hatten sie Feuerstein und Vorräte gebracht, mit nach Hause nehmen sie Ton.“), danach nur noch Tauschfahrten, die etwas Neues bringen. Regelmäßiger Nachschub läuft still.
+- Heimkehr-Meldungen stimmen jetzt auch für eine einzelne Person („Jorn kehrt … heim“).
+
+**Spielstände:** Format 25; ältere lassen sich laden.
+
 ## 0.26.0 – Rohstoffe: Feuerstein und Ton
 
 **Neu**
