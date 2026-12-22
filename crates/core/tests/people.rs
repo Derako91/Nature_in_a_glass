@@ -933,3 +933,132 @@ fn outrigger_image_faces_the_water() {
     assert_eq!(shown[0].2, "boat_outrigger_beached_front_f0");
     assert_eq!(shown[1].2, "boat_outrigger_beached_f0");
 }
+
+// ---------- v0.24: Besuche zwischen Inseln ----------
+
+/// Wer ein Auslegerboot hat und drüben Menschen weiß, fährt zu Besuch, lernt
+/// dort, was die Gastgeber können, und kehrt heim.
+#[test]
+fn visitors_bring_knowledge_home() {
+    use nig_core::people::{BigBoat, Tool};
+    let mut sim = {
+        let (sim, _) = coastal_couples(63 & !Tool::Pot.bit());
+        sim
+    };
+    let w = &sim.world;
+    let home = w.islands.iter().max_by_key(|i| i.tiles).unwrap().id;
+    let (hx, hy) = {
+        let p = &sim.people.list[0];
+        let (x, y) = w.xy(p.tile as usize);
+        (x as i32, y as i32)
+    };
+    // Gastgeber auf der nächsten anderen Insel, weg vom Ufer
+    let host_tile = (0..w.tiles.len())
+        .filter(|&i| {
+            !w.tiles[i].is_ocean()
+                && w.tiles[i].surface_water <= 5.0
+                && w.island_at(i)
+                    .is_some_and(|x| x.id != home && x.tiles >= 40)
+                && w.neighbors(i).all(|j| !w.tiles[j].is_ocean())
+        })
+        .min_by_key(|&i| {
+            let (x, y) = w.xy(i);
+            (x as i32 - hx).abs().max((y as i32 - hy).abs())
+        })
+        .unwrap();
+    let host_island = w.island_at(host_tile).unwrap().id;
+    let (x, y) = w.xy(host_tile);
+    sim.apply(Intervention::PeopleArrive { at: Some((x, y)) });
+    for p in &mut sim.people.list {
+        if sim.world.island_at(p.tile as usize).map(|i| i.id) == Some(host_island) {
+            p.tools = 63;
+            p.age_days = p.age_days.min(30 * 365);
+        } else {
+            p.seen |= 1 << host_island;
+        }
+    }
+    let learned = |sim: &Simulation| {
+        sim.people.list.iter().any(|p| {
+            p.bio
+                .iter()
+                .any(|b| b.text.contains("Hat drüben gelernt, Tongefäße zu brennen"))
+        })
+    };
+    let pot = Tool::Pot.bit();
+    for day in 0..25 * 365 {
+        sim.advance_days(1);
+        if learned(&sim) {
+            break;
+        }
+        // Wer gerade als Gast ankommt, kann noch keine Tongefäße brennen –
+        // die Gastgeber schon.
+        let hosts: Vec<u32> = sim
+            .people
+            .list
+            .iter()
+            .filter_map(|p| p.visit.as_ref().map(|v| v.host_camp))
+            .collect();
+        for p in &mut sim.people.list {
+            if let Some(v) = p.visit.as_mut() {
+                if v.tools_before & pot != 0 {
+                    v.tools_before &= !pot;
+                    p.tools &= !pot;
+                }
+            } else if hosts.contains(&p.camp) && !p.is_child() {
+                p.tools |= pot;
+            }
+        }
+        if day % 365 != 0 {
+            continue;
+        }
+        // Ein Auslegerboot am Ufer beim Lager der Heimatinsel, falls keins da ist
+        let w = &sim.world;
+        let Some(camp) = sim
+            .people
+            .camps
+            .iter()
+            .find(|c| !c.abandoned && w.island_at(c.tile as usize).map(|i| i.id) == Some(home))
+            .map(|c| c.tile)
+        else {
+            continue;
+        };
+        if sim
+            .people
+            .big_boats
+            .iter()
+            .any(|b| w.island_at(b.tile as usize).map(|i| i.id) == Some(home))
+        {
+            continue;
+        }
+        let shore = (0..w.tiles.len())
+            .filter(|&i| {
+                !w.tiles[i].is_ocean()
+                    && w.island_at(i).map(|x| x.id) == Some(home)
+                    && w.neighbors(i).any(|j| w.tiles[j].is_ocean())
+            })
+            .min_by_key(|&i| {
+                let (a, b) = (w.xy(i), w.xy(camp as usize));
+                (a.0 as i32 - b.0 as i32)
+                    .abs()
+                    .max((a.1 as i32 - b.1 as i32).abs())
+            })
+            .unwrap() as u32;
+        let now = sim.time_hours;
+        sim.people.big_boats.push(BigBoat {
+            tile: shore,
+            built_hours: now,
+            condition: 1.0,
+        });
+    }
+    assert!(sim.people.visits > 0, "niemand ist zu Besuch gefahren");
+    assert!(learned(&sim), "kein Gast hat drüben etwas gelernt");
+    assert!(
+        sim.journal.events.iter().any(|e| e
+            .message
+            .contains("Drüben haben sie gelernt, Tongefäße zu brennen")),
+        "keine Heimkehr mit neuem Wissen in der Chronik"
+    );
+    // Wer heimgekehrt ist, ist nicht mehr zu Besuch – auch nach Speichern und Laden.
+    let back = Simulation::from_json(&sim.to_json()).unwrap();
+    assert_eq!(back.people.visits, sim.people.visits);
+}

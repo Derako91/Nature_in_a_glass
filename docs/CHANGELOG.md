@@ -1,5 +1,18 @@
 # Änderungen
 
+## 0.24.0 – Besuche zwischen den Inseln
+
+**Neu** (Inselwelt)
+- Ein Lager mit Auslegerboot schickt etwa alle drei Jahre zwei oder drei Leute **zu Besuch** auf eine Nachbarinsel, auf der Menschen leben. Sie bleiben ein bis drei Wochen als Gäste im fremden Lager und fahren dann heim.
+- **Wissen wandert:** Gäste schauen genau hin, und Gastgeber zeigen gern, was sie können. Kann man drüben etwas, das daheim niemand kann (zum Beispiel Tongefäße brennen), bringen die Gäste es oft mit nach Hause. Umgekehrt lernen die Gastgeber von ihren Gästen.
+- Wer drüben einen Partner findet, bleibt dort.
+- Daheim bleiben Schwangere, Mütter von Kleinkindern, Kranke und Verletzte; im eigenen Lager bleiben immer mindestens drei Leute.
+- Die Chronik meldet den allerersten Besuch und jede Heimkehr, bei der Wissen gewandert ist. Alle anderen Besuche stehen in den Lebensgeschichten der Beteiligten.
+
+**Unverändert:** Auf einer einzelnen Insel gibt es keine Besuche.
+
+**Spielstände:** Format 22; ältere lassen sich laden.
+
 ## 0.23.2 – Auslegerboot zum Wasser hin
 
 **Gestaltung** (Codex, PR #35)

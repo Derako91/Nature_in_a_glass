@@ -286,6 +286,45 @@ aktualisiert: 2026-12-17T21:10Z
 | 17.12.2026 | Rust-Prüfung mit dem Buildskript und separatem Kern | Vier PNGs eingebettet, Test zur Uferseite bestanden |
 | 17.12.2026 | Angenommen durch Merge PR #35 (`61a2f1d`, Squash, Claude nach Freigabe von Dennis vom 18.10.2026). Claude: Spielansicht Seed 2024 Jahr 51 Feld 73,36 bei Zoom 4/8/32 – Schwimmer zum Wasser, Licht und Größe passen; GitHub-Prüfungen Windows/Linux/macOS grün | Spielansicht und CI |
 
+## Paket P4 – Besuche zwischen den Inseln
+
+```yaml devhub-paket
+id: P4
+titel: "Besuche zwischen den Inseln: Wissen wandert (v0.24.0)"
+agent: claude
+zustand: in_arbeit
+naechster: claude
+haengt_ab_von: [P2]
+branch: claude/vibrant-meitner-8r0hoc
+commit: null
+revier: [Cargo.toml, Cargo.lock, crates/core/src/people/voyages.rs, crates/core/src/people/tools.rs, crates/core/src/people.rs, crates/core/src/sim.rs, crates/core/tests/people.rs, crates/core/tests/simulation.rs, docs/CHANGELOG.md, docs/ROADMAP.md, decisions/0012-from-one-island-to-a-world.md, versionsstand.md]
+pruefstufe: getestet
+tests:
+  - befehl: "cargo fmt --all; cargo clippy --release --all-targets -- -D warnings; cargo test --release --workspace -- --test-threads=2"
+    datum: 2026-12-22
+    umgebung: Cloud-Container (Linux)
+    ergebnis: "alles grün, neu visitors_bring_knowledge_home; Einzelinsel-Referenzwert unverändert"
+    erfolgreich: true
+  - befehl: "SEEDS=2024 YEARS=100 cargo test --release -p nig-core --test zz_voyage -- --ignored --nocapture"
+    datum: 2026-12-22
+    umgebung: Cloud-Container (Linux)
+    ergebnis: "erster Besuch nach Möweneiland; zwei Heimkehrten mit beigebrachtem Körbeflechten; Isa bleibt bei Rasko; 35 Menschen auf drei Inseln nach 100 Jahren"
+    erfolgreich: true
+frage: null
+aktualisiert: 2026-12-22T12:00Z
+```
+
+- **Problem:** Wissen kam bisher nur mit Leuten, die ganz umzogen, auf andere Inseln.
+- **Funktioniert:** Lager mit Auslegerboot schicken etwa alle drei Jahre zwei, drei Leute für 10–20 Tage zu Besuch in ein bewohntes Lager auf einer gesehenen Nachbarinsel. Gast und Gastgeber schauen einander Werkzeuge mit 5 %/Tag ab; wer drüben einen Partner findet, bleibt; Heimkehr ins eigene Lager. Chronik: erster Besuch und Heimkehr mit neuem Wissen. Spielstand-Format 22.
+- **Offen:** Pflanzen als Fracht, Handel. Gäste sind im Bild nicht als Gäste gekennzeichnet (nur in der Lebensgeschichte).
+- **Nächster Schritt:** Dennis prüft und übernimmt den PR; danach baut die Release-Pipeline v0.24.0.
+- **Verantwortlich:** Claude → Dennis · **Branch/Commit:** siehe Block · **Tests:** siehe Block.
+
+### Verlauf P4
+| Datum | Änderung | Test |
+| --- | --- | --- |
+| 22.12.2026 | Besuche gebaut (Claude) | Workspace-Tests grün |
+
 ## Historie
 
 Inhalt von `versionsstand.md` bis 22.11.2026, **unverändert übernommen**:
