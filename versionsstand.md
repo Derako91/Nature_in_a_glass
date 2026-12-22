@@ -332,11 +332,11 @@ aktualisiert: 2026-12-22T14:00Z
 id: P5
 titel: "Inseln verschieden wie auf der Erde, Schritt 1: Nutzpflanzen, Saatgut reist mit Menschen (v0.25.0)"
 agent: claude
-zustand: in_arbeit
-naechster: claude
+zustand: uebergabe
+naechster: dennis
 haengt_ab_von: [P4]
 branch: claude/vibrant-meitner-8r0hoc
-commit: null
+commit: ea952ccc84924d03c294915d46cbba22b082670c
 revier: [Cargo.toml, Cargo.lock, crates/core/src/crops.rs, crates/core/src/lib.rs, crates/core/src/world.rs, crates/core/src/people.rs, crates/core/src/people/gardens.rs, crates/core/src/people/voyages.rs, crates/core/src/appearance.rs, crates/core/src/sim.rs, crates/core/tests/people.rs, crates/core/tests/simulation.rs, crates/app/src/main.rs, crates/app/src/view.rs, docs/CHANGELOG.md, docs/ROADMAP.md, docs/gestaltung.md, decisions/0013-islands-differ-like-the-earth.md, versionsstand.md]
 pruefstufe: getestet
 tests:
@@ -363,7 +363,7 @@ aktualisiert: 2026-12-22T18:00Z
 ### Verlauf P5
 | Datum | Änderung | Test |
 | --- | --- | --- |
-| 22.12.2026 | Nutzpflanzen gebaut (Claude) | Workspace-Tests grün, Probe Seed 2024 × 100 Jahre |
+| 22.12.2026 | Nutzpflanzen gebaut (Claude), Commit `ea952cc`, Übergabe an Dennis | Workspace-Tests grün, Probe Seed 2024 × 100 Jahre |
 
 ## Historie
 
