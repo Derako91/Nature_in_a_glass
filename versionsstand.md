@@ -372,11 +372,11 @@ aktualisiert: 2026-12-22T20:00Z
 id: P6
 titel: "Inseln verschieden wie auf der Erde, Schritt 2: Feuerstein und Ton, Vorräte reisen mit (v0.26.0)"
 agent: claude
-zustand: in_arbeit
-naechster: claude
+zustand: uebergabe
+naechster: dennis
 haengt_ab_von: [P5]
 branch: claude/vibrant-meitner-8r0hoc
-commit: null
+commit: 94c139e1debd9760975de1f9851bc3a65f0beb1f
 revier: [Cargo.toml, Cargo.lock, crates/core/src/materials.rs, crates/core/src/lib.rs, crates/core/src/world.rs, crates/core/src/people.rs, crates/core/src/people/supplies.rs, crates/core/src/people/camps.rs, crates/core/src/people/tools.rs, crates/core/src/people/voyages.rs, crates/core/src/sim.rs, crates/core/tests/people.rs, crates/core/tests/simulation.rs, crates/app/src/main.rs, docs/CHANGELOG.md, docs/ROADMAP.md, decisions/0013-islands-differ-like-the-earth.md, versionsstand.md]
 pruefstufe: getestet
 tests:
@@ -403,7 +403,7 @@ aktualisiert: 2026-12-22T22:00Z
 ### Verlauf P6
 | Datum | Änderung | Test |
 | --- | --- | --- |
-| 22.12.2026 | Rohstoffe gebaut (Claude) | Workspace-Tests grün, Vergleich 5 Seeds |
+| 22.12.2026 | Rohstoffe gebaut (Claude), Commit `94c139e`, Übergabe an Dennis | Workspace-Tests grün, Vergleich 5 Seeds |
 
 ## Historie
 
