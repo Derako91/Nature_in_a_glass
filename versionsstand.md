@@ -292,8 +292,8 @@ aktualisiert: 2026-12-17T21:10Z
 id: P4
 titel: "Besuche zwischen den Inseln: Wissen wandert (v0.24.0)"
 agent: claude
-zustand: uebergabe
-naechster: dennis
+zustand: erledigt
+naechster: keiner
 haengt_ab_von: [P2]
 branch: claude/vibrant-meitner-8r0hoc
 commit: 3a5a1d2d1dcaf71c78792f444a3e4f3d710cb3d4
@@ -311,19 +311,20 @@ tests:
     ergebnis: "erster Besuch nach Möweneiland; zwei Heimkehrten mit beigebrachtem Körbeflechten; Isa bleibt bei Rasko; 35 Menschen auf drei Inseln nach 100 Jahren"
     erfolgreich: true
 frage: null
-aktualisiert: 2026-12-22T12:00Z
+aktualisiert: 2026-12-22T14:00Z
 ```
 
 - **Problem:** Wissen kam bisher nur mit Leuten, die ganz umzogen, auf andere Inseln.
 - **Funktioniert:** Lager mit Auslegerboot schicken etwa alle drei Jahre zwei, drei Leute für 10–20 Tage zu Besuch in ein bewohntes Lager auf einer gesehenen Nachbarinsel. Gast und Gastgeber schauen einander Werkzeuge mit 5 %/Tag ab; wer drüben einen Partner findet, bleibt; Heimkehr ins eigene Lager. Chronik: erster Besuch und Heimkehr mit neuem Wissen. Spielstand-Format 22.
 - **Offen:** Pflanzen als Fracht, Handel. Gäste sind im Bild nicht als Gäste gekennzeichnet (nur in der Lebensgeschichte).
-- **Nächster Schritt:** Dennis prüft und übernimmt den PR; danach baut die Release-Pipeline v0.24.0.
+- **Nächster Schritt:** – (abgeschlossen)
 - **Verantwortlich:** Claude → Dennis · **Branch/Commit:** siehe Block · **Tests:** siehe Block.
 
 ### Verlauf P4
 | Datum | Änderung | Test |
 | --- | --- | --- |
 | 22.12.2026 | Besuche gebaut (Claude), Commit `3a5a1d2`, Übergabe an Dennis | Workspace-Tests grün, Probe Seed 2024 × 100 Jahre |
+| 22.12.2026 | Angenommen durch Merge PR #36 (`7b7535d`), Dennis | – (Merge ist Annahme, kein Test) |
 
 ## Historie
 
