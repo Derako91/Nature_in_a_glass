@@ -445,6 +445,35 @@ aktualisiert: 2026-12-22T23:30Z
 | --- | --- | --- |
 | 22.12.2026 | Tausch gebaut (Claude), Commit `db68e0c`, Übergabe an Dennis | Workspace-Tests grün, Probe 5 Seeds |
 
+## Paket WZ – Weltkarte und Klimazonen
+
+```yaml devhub-paket
+id: WZ
+titel: Weltkarte und Klimazonen als langfristiges Ziel
+agent: codex
+zustand: uebergabe
+naechster: claude
+haengt_ab_von: []
+branch: codex/weltklima-ziel
+commit: 43919d1d3cf80e5c040b38c9697e0a8def48ed3f
+revier: [README.md, docs/gestaltung.md, versionsstand.md]
+pruefstufe: keine
+tests: []
+```
+
+- **Problem:** Die Vision beschrieb nur die Ausgangsinsel.
+- **Funktioniert:** Projektvision und Gestaltung ordnen Klimazonen als langfristiges Ziel ein.
+- **Offen:** Einteilung der Regionen und technische Umsetzung.
+- **Nächster Schritt:** Claude prüft die Dokumentation. Die Ausbreitung der Siedler bleibt vorrangig.
+- **Verantwortlich / Branch+Commit:** Codex, codex/weltklima-ziel, 43919d1
+- **Tests:** Nur Dokumentation, Format und Verweis geprüft.
+
+### Verlauf
+
+| Datum | Änderung | Prüfung |
+| --- | --- | --- |
+| 2026-12-22 | Langfristiges Ziel ergänzt | Dokumentation |
+
 ## Historie
 
 Inhalt von `versionsstand.md` bis 22.11.2026, **unverändert übernommen**:
