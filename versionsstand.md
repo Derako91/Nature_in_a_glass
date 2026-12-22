@@ -292,11 +292,11 @@ aktualisiert: 2026-12-17T21:10Z
 id: P4
 titel: "Besuche zwischen den Inseln: Wissen wandert (v0.24.0)"
 agent: claude
-zustand: in_arbeit
-naechster: claude
+zustand: uebergabe
+naechster: dennis
 haengt_ab_von: [P2]
 branch: claude/vibrant-meitner-8r0hoc
-commit: null
+commit: 3a5a1d2d1dcaf71c78792f444a3e4f3d710cb3d4
 revier: [Cargo.toml, Cargo.lock, crates/core/src/people/voyages.rs, crates/core/src/people/tools.rs, crates/core/src/people.rs, crates/core/src/sim.rs, crates/core/tests/people.rs, crates/core/tests/simulation.rs, docs/CHANGELOG.md, docs/ROADMAP.md, decisions/0012-from-one-island-to-a-world.md, versionsstand.md]
 pruefstufe: getestet
 tests:
@@ -323,7 +323,7 @@ aktualisiert: 2026-12-22T12:00Z
 ### Verlauf P4
 | Datum | Änderung | Test |
 | --- | --- | --- |
-| 22.12.2026 | Besuche gebaut (Claude) | Workspace-Tests grün |
+| 22.12.2026 | Besuche gebaut (Claude), Commit `3a5a1d2`, Übergabe an Dennis | Workspace-Tests grün, Probe Seed 2024 × 100 Jahre |
 
 ## Historie
 
