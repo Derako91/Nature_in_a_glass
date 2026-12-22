@@ -4,6 +4,8 @@ Stand: v0.4.3 · Geltungsbereich: **Naturdarstellung** (Gelände, Wasser, Vegeta
 
 Dieses Dokument ist die verbindliche Vorlage für Texturen, Sprites und Tiles. **Was als Nächstes zu tun ist, steht in Abschnitt 16.** Es ist so geschrieben, dass ein Werkzeug wie Codex daraus Schritt für Schritt Assets erzeugen kann: Jede Asset-Gruppe hat Maße, Dateinamen, Varianten, Zustände und Abnahmekriterien.
 
+**Langfristiges Gestaltungsziel.** Die [Weltkarte mit unterschiedlichen Klimazonen](../README.md#vision) soll auch an der Vegetation erkennbar sein. Ein Laubbaum kann etwa als Vorlage für einen gemäßigten Wald dienen. Für andere Regionen bleiben eigene Wuchsformen möglich. Welche Regionen und Arten die Simulation unterscheidet, ist noch offen. Die Ausbreitung der Siedler auf der Weltkarte hat Vorrang.
+
 ---
 
 ## 1. Leitbild

@@ -11,6 +11,7 @@
 ## Vision
 
 - Eine kleine, prozedural generierte Insel lebt auch ohne Menschen: Wasser, Wetter, Vegetation, Tiere und später geologisch plausible Ereignisse.
+- Langfristig simulieren wir eine ganze Welt mit unterschiedlichen Klimazonen. Der erste Schritt ist, dass Siedler die Weltkarte eigenständig erschließen und an neuen Orten Siedlungen gründen können. Später soll das regionale Klima mitbestimmen, welche Pflanzen dort wachsen und wovon die Menschen leben.
 - Eine Handvoll individueller Bewohner hat Bedürfnisse, Persönlichkeit, Wahrnehmung, Gedächtnis und begrenztes Wissen.
 - Handlungen, Beziehungen, Arbeitsteilung, Entdeckungen und – später – Siedlungen entstehen aus Regeln, Anreizen, Versuchen und Erfahrungen, nicht aus einem Drehbuch.
 - Naturereignisse haben Ursachen, ihre Folgen bleiben. Wälder können nachwachsen; Tote kehren nicht zurück; Ruinen bleiben Spuren der Vergangenheit.
