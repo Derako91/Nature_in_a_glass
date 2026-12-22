@@ -372,8 +372,8 @@ aktualisiert: 2026-12-22T20:00Z
 id: P6
 titel: "Inseln verschieden wie auf der Erde, Schritt 2: Feuerstein und Ton, Vorräte reisen mit (v0.26.0)"
 agent: claude
-zustand: uebergabe
-naechster: dennis
+zustand: erledigt
+naechster: keiner
 haengt_ab_von: [P5]
 branch: claude/vibrant-meitner-8r0hoc
 commit: 94c139e1debd9760975de1f9851bc3a65f0beb1f
@@ -391,19 +391,20 @@ tests:
     ergebnis: "3 von 5 Welten unverändert; 2 Welten mit Inseln ohne Feuerstein kleiner (24→9, 17→11). Feld-Kasten zeigt „Ton, +Feuerstein“ (Seed 2024, Jahr 51, Feld 73,36)"
     erfolgreich: true
 frage: null
-aktualisiert: 2026-12-22T22:00Z
+aktualisiert: 2026-12-22T23:00Z
 ```
 
 - **Problem:** Werkzeuge entstanden überall gleich; die Inseln unterschieden sich nur in den Pflanzen (ADR 0013, Schritt 2).
 - **Funktioniert:** Feuerstein (Chance steigt mit Inselhöhe) und Ton je Insel aus Strom `rohstoffe`, Startinsel hat beides; Steinbeil/Tongefäß nur mit Rohstoff erfunden und wirksam; Vorrat reist bei Umzug, Besuch, Heimkehr mit (6 Jahre), Chronik meldet Ankunft und Ende; Feld-Kasten „Rohstoffe“. Spielstand-Format 24.
 - **Offen:** Abstimmung, ob Inseln ohne Feuerstein zu hart sind (Dennis); Schritt 3 gezielter Tausch.
-- **Nächster Schritt:** Dennis prüft und übernimmt den PR; danach baut die Release-Pipeline v0.26.0.
+- **Nächster Schritt:** – (abgeschlossen; Schritt 3 Tausch folgt)
 - **Verantwortlich:** Claude → Dennis · **Branch/Commit:** siehe Block · **Tests:** siehe Block.
 
 ### Verlauf P6
 | Datum | Änderung | Test |
 | --- | --- | --- |
 | 22.12.2026 | Rohstoffe gebaut (Claude), Commit `94c139e`, Übergabe an Dennis | Workspace-Tests grün, Vergleich 5 Seeds |
+| 22.12.2026 | Angenommen durch Merge PR #38 (`e2bbb0e`), Dennis | – (Merge ist Annahme, kein Test) |
 
 ## Historie
 
