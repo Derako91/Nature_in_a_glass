@@ -75,6 +75,74 @@ const VISIT_STAY: usize = 3;
 /// Ein Besuch dauert so viele Tage (plus bis zu `VISIT_EXTRA`).
 const VISIT_DAYS: u32 = 10;
 const VISIT_EXTRA: u32 = 11;
+/// Chance je Tag auf eine Fahrt, wenn drüben etwas zu holen ist, das daheim
+/// fehlt (Tausch, v0.27): etwa zweimal im Jahr statt alle drei Jahre.
+const TRADE_CHANCE: f32 = 0.006;
+/// Unter so viel Vorrat (Rationen) ist ein Lager knapp …
+const FOOD_LOW: f32 = 20.0;
+/// … über so viel hat es reichlich und gibt ab.
+const FOOD_HIGH: f32 = 80.0;
+
+/// Vorräte, die ein Lager mit reichlich einem knappen abgibt.
+fn food_gift(giver: f32, taker: f32) -> f32 {
+    if taker < FOOD_LOW && giver > FOOD_HIGH {
+        ((giver - taker) / 2.0).min(BOAT_CARGO)
+    } else {
+        0.0
+    }
+}
+
+fn camp_store(people: &People, camp: u32) -> f32 {
+    people
+        .camps
+        .iter()
+        .find(|c| c.id == camp)
+        .map(|c| c.store)
+        .unwrap_or(0.0)
+}
+
+fn move_food(people: &mut People, from: u32, to: u32, amount: f32) {
+    if amount <= 0.0 {
+        return;
+    }
+    for c in &mut people.camps {
+        if c.id == from {
+            c.store -= amount;
+        } else if c.id == to {
+            c.store += amount;
+        }
+    }
+}
+
+/// Getauschtes in Worten: „Feuerstein, Saatgut von Wildgetreide und Vorräte
+/// (20 Rationen)“.
+fn goods(materials: u8, seeds: u8, food: f32) -> String {
+    let mut list: Vec<String> = Vec::new();
+    if materials != 0 {
+        list.push(crate::materials::names(materials));
+    }
+    if seeds != 0 {
+        list.push(format!("Saatgut von {}", crate::crops::names(seeds)));
+    }
+    if food >= 1.0 {
+        list.push(format!("Vorräte ({:.0} Rationen)", food));
+    }
+    match list.len() {
+        0 => String::new(),
+        1 => list.remove(0),
+        n => format!("{} und {}", list[..n - 1].join(", "), list[n - 1]),
+    }
+}
+
+/// Gartenpflanzen eines Lagers, die es auf einer anderen Insel nicht gibt.
+fn seeds_missing(people: &People, world: &World, camp: u32, island: u32) -> u8 {
+    people
+        .gardens
+        .iter()
+        .filter(|g| g.camp == camp)
+        .fold(0u8, |a, g| a | g.crop)
+        & !super::gardens::available(people, world, Some(island))
+}
 
 /// Unterwegs zu Besuch: woher man kommt, wo man zu Gast ist, wann es heimgeht.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -92,6 +160,17 @@ pub struct Visit {
     pub tools_before: u8,
     /// Was die Gastgeber zusammen vor dem Besuch konnten.
     pub hosts_before: u8,
+    /// Was die Gäste zum Tausch mitbrachten (seit Format 25): Rohstoffe,
+    /// Saatgut (Bits) und Vorräte (Rationen).
+    #[serde(default)]
+    pub gave_materials: u8,
+    #[serde(default)]
+    pub gave_seeds: u8,
+    #[serde(default)]
+    pub gave_food: f32,
+    /// Ob das Mitgebrachte drüben etwas Neues war.
+    #[serde(default)]
+    pub gave_new: bool,
 }
 
 /// Ein Auslegerboot, das am Ufer liegt.
@@ -672,7 +751,8 @@ fn sail(
     let seeds = super::gardens::carry_seeds(people, world, from_camp, to_id);
     let crew_tools = crew.iter().fold(0u8, |a, &k| a | people.list[k].tools);
     let from_island = world.island_at(tile as usize).map(|i| i.id);
-    let stones = super::supplies::carry(people, world, from_island, to_id, crew_tools, now / 24);
+    let (stones, _) =
+        super::supplies::carry(people, world, from_island, to_id, crew_tools, now / 24);
     // Vorräte aus dem Lager kommen mit an Bord (nur im Auslegerboot).
     let mut cargo = 0.0;
     if boat.is_some() && why == Why::Settle {
@@ -1035,7 +1115,13 @@ fn visits_out(
         if crew.len() < 2 || members.len() - crew.len() < VISIT_STAY {
             continue;
         }
-        if !rng.chance(VISIT_CHANCE) {
+        // Gibt es drüben etwas, das daheim fehlt? Dann fährt man öfter.
+        let home_tools = camp_tools(people, cid);
+        let host_tools = camp_tools(people, host_id);
+        let want = super::supplies::needed(people, world, target.0, home, home_tools, day) != 0
+            || seeds_missing(people, world, host_id, home) != 0
+            || food_gift(camp_store(people, host_id), camp_store(people, cid)) > 0.0;
+        if !rng.chance(if want { TRADE_CHANCE } else { VISIT_CHANCE }) {
             continue;
         }
         let until = day + (VISIT_DAYS + rng.below(VISIT_EXTRA)) as u64;
@@ -1076,10 +1162,19 @@ fn visits_out(
             continue;
         }
         people.big_boats[b].tile = landing;
+        // Was die Gäste zum Tausch mitbringen
         let seeds = super::gardens::carry_seeds(people, world, cid, to_id);
         let crew_tools = crew.iter().fold(0u8, |a, &k| a | people.list[k].tools);
-        let from_island = world.island_at(ctile as usize).map(|i| i.id);
-        let stones = super::supplies::carry(people, world, from_island, to_id, crew_tools, day);
+        let (stones_new, stones) = super::supplies::carry(
+            people,
+            world,
+            Some(home),
+            to_id,
+            crew_tools | host_tools,
+            day,
+        );
+        let food = food_gift(camp_store(people, cid), camp_store(people, host_id));
+        move_food(people, cid, host_id, food);
         let at = super::camps::xy_text(world, host_tile);
         for &j in &crew {
             let q = &mut people.list[j];
@@ -1093,6 +1188,10 @@ fn visits_out(
                 until_day: until,
                 tools_before: q.tools,
                 hosts_before,
+                gave_materials: stones,
+                gave_seeds: seeds,
+                gave_food: food / crew.len() as f32,
+                gave_new: stones_new != 0,
             });
             q.tile = host_tile;
             q.prev_tile = host_tile;
@@ -1114,26 +1213,13 @@ fn visits_out(
         people.visits += 1;
         // In die Chronik kommt nur der erste Besuch; die übrigen nur, wenn
         // bei der Heimkehr etwas zu berichten ist.
-        if people.visits == 1 || seeds != 0 || stones != 0 {
-            let mut text = if people.visits == 1 {
-                format!(
-                    "Zum ersten Mal fahren Menschen zu Besuch auf eine andere Insel: {who} setzen mit dem Auslegerboot von {from_name} nach {to_name} über – im Lager bei {at} sind sie für ein paar Wochen Gäste."
-                )
-            } else {
-                format!(
-                    "{who} fahren mit dem Auslegerboot von {from_name} zu Besuch nach {to_name} – im Lager bei {at} sind sie für ein paar Wochen Gäste."
-                )
-            };
-            if seeds != 0 {
-                text.push_str(&seed_text(seeds, &to_name));
-            }
-            if stones != 0 {
-                text.push_str(&stone_text(stones, &to_name));
-            }
+        if people.visits == 1 {
             news.push(PeopleNews {
                 kind: NewsKind::Crossing,
                 tile: host_tile,
-                text,
+                text: format!(
+                    "Zum ersten Mal fahren Menschen zu Besuch auf eine andere Insel: {who} setzen mit dem Auslegerboot von {from_name} nach {to_name} über – im Lager bei {at} sind sie für ein paar Wochen Gäste."
+                ),
             });
         }
     }
@@ -1282,16 +1368,45 @@ fn visits_home(
             guests |= v.tools_before;
         }
         let taught = camp_tools(people, v.host_camp) & !v.hosts_before & guests;
+        // Was die Gastgeber im Tausch mitgeben
         let seeds = super::gardens::carry_seeds(people, world, v.host_camp, v.home_island);
         let crew_tools = crew.iter().fold(0u8, |a, &k| a | people.list[k].tools);
-        let stones = super::supplies::carry(
+        let home_tools = if home_camp.is_some() {
+            camp_tools(people, v.home_camp)
+        } else {
+            0
+        };
+        let (stones_back_new, stones) = super::supplies::carry(
             people,
             world,
             Some(v.host_island),
             v.home_island,
-            crew_tools,
+            crew_tools | home_tools,
             day,
         );
+        let food = if home_camp.is_some() {
+            food_gift(
+                camp_store(people, v.host_camp),
+                camp_store(people, v.home_camp),
+            )
+        } else {
+            0.0
+        };
+        move_food(people, v.host_camp, v.home_camp, food);
+        // Was alle Gäste dieser Fahrt hinübergebracht hatten
+        let (mut gm, mut gs, mut gf, mut gnew) = (0u8, 0u8, 0.0f32, false);
+        for &j in &crew {
+            if let Some(w) = &people.list[j].visit {
+                gm |= w.gave_materials;
+                gs |= w.gave_seeds;
+                gf += w.gave_food;
+                gnew |= w.gave_new;
+            }
+        }
+        // Saatgut ist immer neu (sonst bringt man keins); Rohstoffe nur, wenn
+        // es sie drüben vorher nicht gab.
+        let seeds_new = seeds != 0 || gs != 0;
+        let stones_new = stones_back_new != 0 || gnew;
         for &j in &crew {
             let q = &mut people.list[j];
             let mine = q.tools & !v.tools_before;
@@ -1322,26 +1437,62 @@ fn visits_home(
                 landing
             };
         }
-        let mut text = format!(
-            "{who} kehren mit {vessel} von ihrem Besuch auf {host_name} heim nach {home_name}."
-        );
+        // Einzahl oder Mehrzahl, damit die Sätze stimmen
+        let one = crew.len() == 1;
+        let (verb, they) = if one {
+            let female = people.list[crew[0]].sex == Sex::Female;
+            ("kehrt", if female { "sie" } else { "er" })
+        } else {
+            ("kehren", "sie")
+        };
+        let mut text =
+            format!("{who} {verb} mit {vessel} vom Besuch auf {host_name} heim nach {home_name}.");
+        let have = if one { "hat" } else { "haben" };
         if learned != 0 {
-            text.push_str(&format!(" Drüben haben sie gelernt, {}.", crafts(learned)));
+            text.push_str(&format!(
+                " Drüben {have} {they} gelernt, {}.",
+                crafts(learned)
+            ));
         }
         if taught != 0 {
             text.push_str(&format!(
-                " Ihren Gastgebern haben sie beigebracht, {}.",
+                " Den Gastgebern {have} {they} beigebracht, {}.",
                 crafts(taught)
             ));
         }
-        if seeds != 0 {
-            text.push_str(&seed_text(seeds, &home_name));
+        let out = goods(gm, gs, gf);
+        let back = goods(stones, seeds, food);
+        let (brought, takes) = if one {
+            ("hatte", "nimmt")
+        } else {
+            ("hatten", "nehmen")
+        };
+        match (out.is_empty(), back.is_empty()) {
+            (false, false) => text.push_str(&format!(
+                " Getauscht wurde: Hinüber {brought} {they} {out} gebracht, mit nach Hause {takes} {they} {back}."
+            )),
+            (false, true) => text.push_str(&format!(" Mitgebracht {brought} {they} {out}.")),
+            (true, false) => text.push_str(&format!(" Mit nach Hause {takes} {they} {back}.")),
+            (true, true) => {}
         }
-        if stones != 0 {
-            text.push_str(&stone_text(stones, &home_name));
+        let traded = !out.is_empty() || !back.is_empty();
+        // In die Chronik: der erste Tausch zwischen zwei Inseln und jeder,
+        // der etwas Neues bringt; Nachschub zählt nur in der Statistik.
+        let route = (
+            v.home_island.min(v.host_island),
+            v.home_island.max(v.host_island),
+        );
+        let first_route = traded && !people.trade_routes.contains(&route);
+        let news_worthy = learned != 0 || taught != 0 || first_route || seeds_new || stones_new;
+        if traded {
+            people.trades += 1;
+            if first_route {
+                people.trade_routes.push(route);
+                text = format!("Zum ersten Mal tauschen {home_name} und {host_name}: {text}");
+            }
         }
         people.crossings += 1;
-        if learned != 0 || taught != 0 || seeds != 0 || stones != 0 {
+        if news_worthy {
             news.push(PeopleNews {
                 kind: NewsKind::Crossing,
                 tile: dest,
