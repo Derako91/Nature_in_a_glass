@@ -45,7 +45,7 @@ pub use gardens::Garden;
 pub use roles::Role;
 pub use tools::{TOOLS, Tool};
 pub use villages::{Village, village_of};
-pub use voyages::BigBoat;
+pub use voyages::{BigBoat, Visit};
 
 /// Mindestabstand zwischen zwei bewohnten Lagerplätzen (Felder).
 pub fn camps_spacing() -> i32 {
@@ -283,6 +283,9 @@ pub struct Person {
     /// War heute auf der Jagd (nur für die Darstellung, nicht gespeichert).
     #[serde(skip)]
     pub hunting_today: bool,
+    /// Zu Besuch auf einer anderen Insel (seit Format 22).
+    #[serde(default)]
+    pub visit: Option<voyages::Visit>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
@@ -491,6 +494,9 @@ pub struct People {
     /// Auslegerboote am Ufer (seit Format 21).
     #[serde(default)]
     pub big_boats: Vec<voyages::BigBoat>,
+    /// Besuche auf anderen Inseln (seit Format 22).
+    #[serde(default)]
+    pub visits: u32,
 }
 
 const FEMALE_NAMES: [&str; 30] = [
@@ -935,6 +941,7 @@ impl People {
                 role: 0,
                 seen: 0,
                 hunting_today: false,
+                visit: None,
             };
             // Wer mit dem Boot kommt, hat schon ein wenig gejagt – etwa so viel,
             // wie er fischen kann (ohne eigenen Zufall, damit die Zufallsfolge
@@ -2284,6 +2291,7 @@ fn family_day(
             role: 0,
             seen: 0,
             hunting_today: false,
+            visit: None,
         };
         let parents = match &fname {
             Some(f) => format!("Mutter: {mname}, Vater: {f}."),

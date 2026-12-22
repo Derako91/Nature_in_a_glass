@@ -28,6 +28,9 @@ pub enum Tool {
     Outrigger,
 }
 
+/// Chance je Tag, dass Gast und Gastgeber einander etwas abschauen (v0.24).
+const GUEST_LEARN: f32 = 0.05;
+
 pub const TOOLS: [Tool; 6] = [
     Tool::Net,
     Tool::Basket,
@@ -238,11 +241,11 @@ pub(super) fn tools_day(
     }
 
     // --- Abschauen bei Kundigen am selben Ort ---
-    let knowers: Vec<(u32, u8, String)> = people
+    let knowers: Vec<(u32, u8, String, bool)> = people
         .list
         .iter()
         .filter(|p| !p.is_child() && p.tools != 0)
-        .map(|p| (p.tile, p.tools, p.name.clone()))
+        .map(|p| (p.tile, p.tools, p.name.clone(), p.visit.is_some()))
         .collect();
     for p in &mut people.list {
         if p.age_days < 6 * 365 {
@@ -258,7 +261,13 @@ pub(super) fn tools_day(
             else {
                 continue;
             };
-            let chance = if p.is_child() { 0.02 } else { 0.01 };
+            // Gäste schauen genau hin, und Gastgeber zeigen gern, was sie können.
+            let guest = p.visit.is_some() != teacher.3;
+            let chance = match (guest, p.is_child()) {
+                (true, _) => GUEST_LEARN,
+                (false, true) => 0.02,
+                (false, false) => 0.01,
+            };
             if rng.chance(chance) {
                 p.tools |= t.bit();
                 let teacher = teacher.2.clone();

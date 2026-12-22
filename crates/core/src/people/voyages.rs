@@ -17,6 +17,12 @@
 //! kein Boot mehr. Boote fahren auch zurück: Wer drüben zu wenige ist und
 //! hungert, kehrt heim; wer auf seiner Insel niemanden findet, sucht drüben
 //! einen Partner.
+//!
+//! Besuche (v0.24): Wer ein Auslegerboot am Lager hat und drüben Menschen
+//! weiß, fährt manchmal zu zweit oder dritt hinüber, bleibt ein bis drei
+//! Wochen im fremden Lager und kehrt heim. Gäste schauen genau hin, und
+//! Gastgeber zeigen gern, was sie können: So wandert Wissen zwischen den
+//! Inseln. Wer drüben einen Partner findet, bleibt.
 
 use serde::{Deserialize, Serialize};
 
@@ -59,6 +65,35 @@ const BOAT_DECAY: f32 = 1.0 / (15.0 * 365.0);
 /// So viele Kaninchen nimmt man mit, wenn es drüben keine gibt.
 const RABBITS_ABOARD: f32 = 4.0;
 
+/// Chance je Tag, dass ein Lager mit Auslegerboot Leute zu Besuch schickt
+/// (etwa alle drei Jahre).
+const VISIT_CHANCE: f32 = 0.001;
+/// Höchstens so viele fahren zu Besuch.
+const VISIT_CREW: usize = 3;
+/// So viele bleiben mindestens im eigenen Lager.
+const VISIT_STAY: usize = 3;
+/// Ein Besuch dauert so viele Tage (plus bis zu `VISIT_EXTRA`).
+const VISIT_DAYS: u32 = 10;
+const VISIT_EXTRA: u32 = 11;
+
+/// Unterwegs zu Besuch: woher man kommt, wo man zu Gast ist, wann es heimgeht.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Visit {
+    pub home_camp: u32,
+    pub home_island: u32,
+    /// Ufer, an dem das Boot daheim lag.
+    pub home_shore: u32,
+    pub host_camp: u32,
+    pub host_island: u32,
+    /// Ufer drüben, an dem das Boot liegt.
+    pub boat_tile: u32,
+    pub until_day: u64,
+    /// Was der Gast vor der Fahrt konnte (Werkzeug-Bits).
+    pub tools_before: u8,
+    /// Was die Gastgeber zusammen vor dem Besuch konnten.
+    pub hosts_before: u8,
+}
+
 /// Ein Auslegerboot, das am Ufer liegt.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct BigBoat {
@@ -78,6 +113,11 @@ enum Why {
     Return,
     /// Allein auf der Suche nach einem Partner.
     Partner,
+}
+
+/// Wer gerade zu Besuch ist, bricht nicht anderswohin auf.
+fn visiting(p: &Person) -> bool {
+    p.visit.is_some()
 }
 
 /// Inseln, die groß genug zum Ansteuern sind (feste Reihenfolge).
@@ -260,6 +300,7 @@ pub(super) fn voyages_day(
     for k in 0..people.list.len() {
         let p = &people.list[k];
         if gone.contains(&p.id)
+            || visiting(p)
             || p.is_child()
             || p.seen == 0
             || !p.knows(Tool::Boat)
@@ -327,6 +368,7 @@ pub(super) fn voyages_day(
                 let q = &people.list[j];
                 if crew.contains(&j)
                     || gone.contains(&q.id)
+                    || visiting(q)
                     || q.is_child()
                     || q.partner == 0
                     || q.camp != cid
@@ -377,6 +419,7 @@ pub(super) fn voyages_day(
     for k in 0..people.list.len() {
         let p = &people.list[k];
         if gone.contains(&p.id)
+            || visiting(p)
             || p.is_child()
             || p.hunger <= 0.5
             || !super::coastal(world, p.tile as usize)
@@ -412,6 +455,7 @@ pub(super) fn voyages_day(
         let crew: Vec<usize> = (0..people.list.len())
             .filter(|&j| {
                 !gone.contains(&people.list[j].id)
+                    && !visiting(&people.list[j])
                     && super::cheb(world, people.list[j].tile, tile) <= 3
             })
             .take(BOAT_SEATS)
@@ -438,6 +482,7 @@ pub(super) fn voyages_day(
     for k in 0..people.list.len() {
         let p = &people.list[k];
         if gone.contains(&p.id)
+            || visiting(p)
             || p.is_child()
             || p.partner != 0
             || p.age_years() < 18
@@ -500,6 +545,10 @@ pub(super) fn voyages_day(
             news,
         );
     }
+
+    // --- Besuche: hinfahren und heimkehren ---
+    visits_home(people, world, now, rng, sight, news);
+    visits_out(people, world, now, rng, sight, &gone, news);
 }
 
 /// Menschen auf einer Insel.
@@ -843,4 +892,399 @@ fn land(q: &mut Person, world: &World, landing: u32, island: u32, day: u64) {
     q.flags.stay_tile = landing;
     q.flags.stay_days = 0;
     q.flags.knows_water = false;
+}
+
+/// Werkzeuge, die die Mitglieder eines Lagers zusammen kennen (ohne Gäste).
+fn camp_tools(people: &People, camp: u32) -> u8 {
+    people
+        .list
+        .iter()
+        .filter(|q| q.camp == camp && q.visit.is_none() && !q.is_child())
+        .fold(0, |a, q| a | q.tools)
+}
+
+/// Was man kann, in Worten: „wie man Töpfe brennt und Netze knüpft“.
+fn crafts(bits: u8) -> String {
+    let list: Vec<String> = super::tools::TOOLS
+        .iter()
+        .filter(|t| bits & t.bit() != 0)
+        .map(|t| t.craft().to_string())
+        .collect();
+    names(&list)
+}
+
+/// Lager mit Auslegerboot schicken manchmal zwei, drei Leute zu Besuch auf
+/// eine Insel, auf der sie Menschen wissen.
+fn visits_out(
+    people: &mut People,
+    world: &World,
+    now: u64,
+    rng: &mut Rng,
+    sight: &Sight,
+    gone: &[u32],
+    news: &mut Vec<PeopleNews>,
+) {
+    let day = now / 24;
+    let camps: Vec<(u32, u32)> = people
+        .camps
+        .iter()
+        .filter(|c| !c.abandoned)
+        .map(|c| (c.id, c.tile))
+        .collect();
+    for &(cid, ctile) in &camps {
+        let Some(home) = island_id(world, ctile as usize) else {
+            continue;
+        };
+        let Some(b) = boat_near(people, world, home, ctile) else {
+            continue;
+        };
+        let boat_tile = people.big_boats[b].tile;
+        let members: Vec<usize> = (0..people.list.len())
+            .filter(|&j| {
+                let q = &people.list[j];
+                q.camp == cid && q.visit.is_none() && !gone.contains(&q.id)
+            })
+            .collect();
+        if !members
+            .iter()
+            .any(|&j| people.list[j].knows(Tool::Outrigger))
+        {
+            continue;
+        }
+        let seen = members.iter().fold(0u32, |a, &j| a | people.list[j].seen);
+        // Drüben ein bewohntes Lager, dessen Insel man vom Bootsufer aus sieht
+        let view = sight.in_view(boat_tile, home);
+        let host = people
+            .camps
+            .iter()
+            .filter(|h| !h.abandoned && h.id != cid)
+            .filter_map(|h| {
+                let id = island_id(world, h.tile as usize)?;
+                if id == home || seen & bit(id) == 0 {
+                    return None;
+                }
+                let v = view.iter().find(|v| v.0 == id)?;
+                let n = people
+                    .list
+                    .iter()
+                    .filter(|q| q.camp == h.id && q.visit.is_none())
+                    .count();
+                (n >= 2).then_some((v.2, std::cmp::Reverse(n), h.id, *v))
+            })
+            .min();
+        let Some((_, _, host_id, target)) = host else {
+            continue;
+        };
+        // Wer abkömmlich ist: gesund, erwachsen, nicht schwanger und keine
+        // Mutter eines Kleinkinds
+        let small_kids = |q: &Person| {
+            q.sex == Sex::Female
+                && q.children.iter().any(|c| {
+                    people
+                        .list
+                        .iter()
+                        .any(|r| r.id == *c && r.age_days < 3 * 365)
+                })
+        };
+        let mut crew: Vec<usize> = Vec::new();
+        for &j in &members {
+            let q = &people.list[j];
+            if crew.len() >= VISIT_CREW {
+                break;
+            }
+            if !super::camps::free(q)
+                || q.age_years() < 18
+                || q.age_years() > 45
+                || q.pregnant_days > 0
+                || q.settle != 0
+                || small_kids(q)
+            {
+                continue;
+            }
+            crew.push(j);
+        }
+        if crew.len() < 2 || members.len() - crew.len() < VISIT_STAY {
+            continue;
+        }
+        if !rng.chance(VISIT_CHANCE) {
+            continue;
+        }
+        let until = day + (VISIT_DAYS + rng.below(VISIT_EXTRA)) as u64;
+        let hosts_before = camp_tools(people, host_id);
+        let host_tile = people
+            .camps
+            .iter()
+            .find(|h| h.id == host_id)
+            .map(|h| h.tile)
+            .unwrap_or(target.1);
+        let (to_id, landing, dist) = target;
+        let who = names(
+            &crew
+                .iter()
+                .map(|&j| people.list[j].name.clone())
+                .collect::<Vec<_>>(),
+        );
+        let from_name = island_name(world, home);
+        let to_name = island_name(world, to_id);
+        if rng.chance(RISK_PER_TILE * dist as f32 * OUTRIGGER_SAFETY) {
+            for &j in &crew {
+                let q = &mut people.list[j];
+                q.health = 0.0;
+                q.harm = Some(Cause::Drowned);
+                q.note(
+                    now,
+                    format!("Kentert auf der Fahrt zu Besuch nach {to_name}."),
+                );
+            }
+            people.big_boats.remove(b);
+            news.push(PeopleNews {
+                kind: NewsKind::Crossing,
+                tile: boat_tile,
+                text: format!(
+                    "{who} wollen mit dem Auslegerboot zu Besuch nach {to_name} – das Boot kentert auf offenem Meer, niemand kommt an."
+                ),
+            });
+            continue;
+        }
+        people.big_boats[b].tile = landing;
+        let at = super::camps::xy_text(world, host_tile);
+        for &j in &crew {
+            let q = &mut people.list[j];
+            q.visit = Some(Visit {
+                home_camp: cid,
+                home_island: home,
+                home_shore: boat_tile,
+                host_camp: host_id,
+                host_island: to_id,
+                boat_tile: landing,
+                until_day: until,
+                tools_before: q.tools,
+                hosts_before,
+            });
+            q.tile = host_tile;
+            q.prev_tile = host_tile;
+            q.camp = host_id;
+            q.role = 0;
+            q.activity = Activity::Idle;
+            q.seen |= bit(to_id);
+            q.flags.stay_tile = host_tile;
+            q.flags.stay_days = 0;
+            q.note(
+                now,
+                format!(
+                    "Fährt mit dem Auslegerboot von {from_name} zu Besuch nach {to_name} und ist Gast im Lager bei {at}."
+                ),
+            );
+        }
+        people.reached |= bit(to_id);
+        people.crossings += 1;
+        people.visits += 1;
+        // In die Chronik kommt nur der erste Besuch; die übrigen nur, wenn
+        // bei der Heimkehr etwas zu berichten ist.
+        if people.visits == 1 {
+            news.push(PeopleNews {
+                kind: NewsKind::Crossing,
+                tile: host_tile,
+                text: format!(
+                    "Zum ersten Mal fahren Menschen zu Besuch auf eine andere Insel: {who} setzen mit dem Auslegerboot von {from_name} nach {to_name} über – im Lager bei {at} sind sie für ein paar Wochen Gäste."
+                ),
+            });
+        }
+    }
+}
+
+/// Wer zu Besuch ist, fährt nach Ablauf der Zeit heim – mit dem, was er drüben
+/// gelernt hat. Wer drüben einen Partner gefunden hat, bleibt.
+fn visits_home(
+    people: &mut People,
+    world: &World,
+    now: u64,
+    rng: &mut Rng,
+    sight: &Sight,
+    news: &mut Vec<PeopleNews>,
+) {
+    let day = now / 24;
+    // Die nächste Gruppe, deren Zeit um ist (feste Reihenfolge)
+    while let Some(v) = people
+        .list
+        .iter()
+        .filter_map(|q| q.visit.clone())
+        .find(|v| v.until_day <= day)
+    {
+        let group: Vec<usize> = (0..people.list.len())
+            .filter(|&j| people.list[j].visit.as_ref() == Some(&v))
+            .collect();
+        let host_name = island_name(world, v.host_island);
+        let home_name = island_name(world, v.home_island);
+        // Wer drüben einen Partner gefunden hat, bleibt dort.
+        let mut crew: Vec<usize> = Vec::new();
+        for &j in &group {
+            let partner = people.list[j].partner;
+            let stays = partner != 0
+                && people.list.iter().any(|r| {
+                    r.id == partner
+                        && r.visit.as_ref() != Some(&v)
+                        && island_id(world, r.tile as usize) == Some(v.host_island)
+                });
+            if stays {
+                let pname = people
+                    .list
+                    .iter()
+                    .find(|r| r.id == partner)
+                    .map(|r| r.name.clone())
+                    .unwrap_or_default();
+                let q = &mut people.list[j];
+                q.visit = None;
+                q.note(now, format!("Bleibt auf {host_name}, bei {pname}."));
+                let who = q.name.clone();
+                news.push(PeopleNews {
+                    kind: NewsKind::Crossing,
+                    tile: q.tile,
+                    text: format!(
+                        "{who} kam zu Besuch nach {host_name} und bleibt dort – bei {pname}."
+                    ),
+                });
+            } else {
+                crew.push(j);
+            }
+        }
+        if crew.is_empty() {
+            continue;
+        }
+        // Wer krank oder verletzt ist, wartet noch ein paar Tage.
+        if crew.iter().any(|&j| {
+            let q = &people.list[j];
+            q.injury >= 0.2 || q.health <= 0.6
+        }) {
+            for &j in &crew {
+                if let Some(w) = people.list[j].visit.as_mut() {
+                    w.until_day = day + 3;
+                }
+            }
+            continue;
+        }
+        let boat = people.big_boats.iter().position(|b| b.tile == v.boat_tile);
+        let canoe = crew.iter().any(|&j| people.list[j].knows(Tool::Boat));
+        if boat.is_none() && !canoe {
+            // Kein Boot mehr: Man bleibt, wo man ist.
+            for &j in &crew {
+                let q = &mut people.list[j];
+                q.visit = None;
+                q.note(now, format!("Das Boot ist fort – bleibt auf {host_name}."));
+            }
+            continue;
+        }
+        let (landing, dist) = sight
+            .in_view(v.boat_tile, v.host_island)
+            .into_iter()
+            .find(|t| t.0 == v.home_island)
+            .map(|t| (t.1, t.2))
+            .unwrap_or((v.home_shore, VIEW));
+        let who = names(
+            &crew
+                .iter()
+                .map(|&j| people.list[j].name.clone())
+                .collect::<Vec<_>>(),
+        );
+        let vessel = if boat.is_some() {
+            "dem Auslegerboot"
+        } else {
+            "dem Einbaum"
+        };
+        let safety = if boat.is_some() {
+            OUTRIGGER_SAFETY
+        } else {
+            1.0
+        };
+        if rng.chance(RISK_PER_TILE * dist as f32 * safety) {
+            for &j in &crew {
+                let q = &mut people.list[j];
+                q.visit = None;
+                q.health = 0.0;
+                q.harm = Some(Cause::Drowned);
+                q.note(
+                    now,
+                    format!("Kentert auf der Heimfahrt von {host_name} nach {home_name}."),
+                );
+            }
+            if let Some(b) = boat {
+                people.big_boats.remove(b);
+            }
+            news.push(PeopleNews {
+                kind: NewsKind::Crossing,
+                tile: v.boat_tile,
+                text: format!(
+                    "{who} wollen von ihrem Besuch auf {host_name} heimkehren – das Boot kentert, niemand kommt an."
+                ),
+            });
+            continue;
+        }
+        // Daheim: zurück ins eigene Lager, wenn es noch besteht
+        let home_camp = people
+            .camps
+            .iter()
+            .find(|c| c.id == v.home_camp && !c.abandoned)
+            .map(|c| c.tile)
+            .filter(|&t| island_id(world, t as usize) == Some(v.home_island));
+        let dest = home_camp.unwrap_or(landing);
+        // Was die Gäste gelernt und gezeigt haben
+        let mut learned = 0u8;
+        let mut guests = 0u8;
+        for &j in &crew {
+            let q = &people.list[j];
+            learned |= q.tools & !v.tools_before;
+            guests |= v.tools_before;
+        }
+        let taught = camp_tools(people, v.host_camp) & !v.hosts_before & guests;
+        for &j in &crew {
+            let q = &mut people.list[j];
+            let mine = q.tools & !v.tools_before;
+            q.visit = None;
+            q.tile = dest;
+            q.prev_tile = dest;
+            q.camp = if home_camp.is_some() { v.home_camp } else { 0 };
+            q.role = 0;
+            q.activity = Activity::Idle;
+            q.flags.stay_tile = dest;
+            q.flags.stay_days = 0;
+            let extra = if mine != 0 {
+                format!(" Hat drüben gelernt, {}.", crafts(mine))
+            } else {
+                String::new()
+            };
+            q.note(
+                now,
+                format!(
+                    "Kehrt mit {vessel} vom Besuch auf {host_name} heim nach {home_name}.{extra}"
+                ),
+            );
+        }
+        if let Some(b) = boat {
+            people.big_boats[b].tile = if home_camp.is_some() {
+                v.home_shore
+            } else {
+                landing
+            };
+        }
+        let mut text = format!(
+            "{who} kehren mit {vessel} von ihrem Besuch auf {host_name} heim nach {home_name}."
+        );
+        if learned != 0 {
+            text.push_str(&format!(" Drüben haben sie gelernt, {}.", crafts(learned)));
+        }
+        if taught != 0 {
+            text.push_str(&format!(
+                " Ihren Gastgebern haben sie beigebracht, {}.",
+                crafts(taught)
+            ));
+        }
+        people.crossings += 1;
+        if learned != 0 || taught != 0 {
+            news.push(PeopleNews {
+                kind: NewsKind::Crossing,
+                tile: dest,
+                text,
+            });
+        }
+    }
 }

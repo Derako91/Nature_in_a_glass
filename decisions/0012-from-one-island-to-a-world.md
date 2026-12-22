@@ -54,3 +54,10 @@ Stand v0.18: eine Insel (wählbar bis 128 × 128 Felder, etwa 14 km²), Menschen
 - Überfahrt mit Auslegerboot: bis 10 Plätze (weitere Paare aus dem Lager, mindestens 8 bleiben), Kenterrisiko × 0,25, bis 30 Tagesrationen Vorrat aus dem Lager, 4 Kaninchen auf eine Insel ohne Kaninchen. Das Boot liegt danach am Landeplatz.
 - Rückkehr (Insel ≤ 4 Menschen, Hunger > 0,5) und Partnersuche über das Meer (Ledige 18–34 ohne freie Person des anderen Geschlechts auf der Insel).
 - Weiterhin kein Zufall und kein Bootsbau, solange es nur eine große Insel gibt. Spielstand-Format 21.
+
+## Nachtrag v0.24.0 – Etappe 2: Besuche
+
+- Ein Lager mit Auslegerboot in Reichweite (8 Felder), in dem jemand Auslegerboote kennt, schickt mit 0,1 %/Tag zwei bis drei abkömmliche Erwachsene (18–45, gesund, nicht schwanger, keine Mutter eines Kindes unter 3) zu einem Lager mit mindestens zwei Mitgliedern auf einer gesehenen Insel in Sichtweite des Bootsufers. Im eigenen Lager bleiben mindestens drei.
+- `Person.visit: Option<Visit>` (Heimatlager, Heimatinsel, Heimatufer, Gastlager, Gastinsel, Bootsufer drüben, Rückkehrtag, Werkzeuge vorher, Werkzeuge der Gastgeber vorher). Gäste gehören für die Dauer zum Gastlager (`camp`) und stehen beim Ankommen an dessen Platz; das Boot liegt am Landeplatz. Dauer 10–20 Tage.
+- Abschauen zwischen Gast und Gastgeber 5 %/Tag statt 1 %. Heimkehr mit dem Boot (oder im Einbaum, wenn das Boot fort ist und jemand ihn kann); Kranke verschieben um drei Tage; wer drüben einen Partner hat, bleibt. Kenterrisiko wie bei Auslegerbooten.
+- Chronik: erster Besuch (`People.visits`) und Heimkehr mit neuem Wissen. Weiterhin kein Zufall, solange es nur eine große Insel gibt. Spielstand-Format 22.
