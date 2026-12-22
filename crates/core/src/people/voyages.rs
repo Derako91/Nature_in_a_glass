@@ -668,8 +668,11 @@ fn sail(
         });
         return;
     }
-    // Saatgut aus den Gärten des Lagers kommt mit.
+    // Saatgut aus den Gärten des Lagers kommt mit, Rohstoffe als Vorrat.
     let seeds = super::gardens::carry_seeds(people, world, from_camp, to_id);
+    let crew_tools = crew.iter().fold(0u8, |a, &k| a | people.list[k].tools);
+    let from_island = world.island_at(tile as usize).map(|i| i.id);
+    let stones = super::supplies::carry(people, world, from_island, to_id, crew_tools, now / 24);
     // Vorräte aus dem Lager kommen mit an Bord (nur im Auslegerboot).
     let mut cargo = 0.0;
     if boat.is_some() && why == Why::Settle {
@@ -760,6 +763,9 @@ fn sail(
     if seeds != 0 {
         text.push_str(&seed_text(seeds, &to_name));
     }
+    if stones != 0 {
+        text.push_str(&stone_text(stones, &to_name));
+    }
     people.reached |= bit(to_id);
     people.crossings += 1;
     news.push(PeopleNews {
@@ -770,6 +776,14 @@ fn sail(
 }
 
 /// „ Im Gepäck: Saatgut von Wildgetreide – das wuchs auf X bisher nicht.“
+fn stone_text(stones: u8, island: &str) -> String {
+    format!(
+        " Dazu einen Vorrat {} – den gibt es auf {island} nicht.",
+        crate::materials::names(stones)
+    )
+}
+
+/// „ Im Gepäck: …“
 fn seed_text(seeds: u8, island: &str) -> String {
     format!(
         " Im Gepäck: Saatgut von {} – das wuchs auf {island} bisher nicht.",
@@ -1063,6 +1077,9 @@ fn visits_out(
         }
         people.big_boats[b].tile = landing;
         let seeds = super::gardens::carry_seeds(people, world, cid, to_id);
+        let crew_tools = crew.iter().fold(0u8, |a, &k| a | people.list[k].tools);
+        let from_island = world.island_at(ctile as usize).map(|i| i.id);
+        let stones = super::supplies::carry(people, world, from_island, to_id, crew_tools, day);
         let at = super::camps::xy_text(world, host_tile);
         for &j in &crew {
             let q = &mut people.list[j];
@@ -1097,7 +1114,7 @@ fn visits_out(
         people.visits += 1;
         // In die Chronik kommt nur der erste Besuch; die übrigen nur, wenn
         // bei der Heimkehr etwas zu berichten ist.
-        if people.visits == 1 || seeds != 0 {
+        if people.visits == 1 || seeds != 0 || stones != 0 {
             let mut text = if people.visits == 1 {
                 format!(
                     "Zum ersten Mal fahren Menschen zu Besuch auf eine andere Insel: {who} setzen mit dem Auslegerboot von {from_name} nach {to_name} über – im Lager bei {at} sind sie für ein paar Wochen Gäste."
@@ -1109,6 +1126,9 @@ fn visits_out(
             };
             if seeds != 0 {
                 text.push_str(&seed_text(seeds, &to_name));
+            }
+            if stones != 0 {
+                text.push_str(&stone_text(stones, &to_name));
             }
             news.push(PeopleNews {
                 kind: NewsKind::Crossing,
@@ -1263,6 +1283,15 @@ fn visits_home(
         }
         let taught = camp_tools(people, v.host_camp) & !v.hosts_before & guests;
         let seeds = super::gardens::carry_seeds(people, world, v.host_camp, v.home_island);
+        let crew_tools = crew.iter().fold(0u8, |a, &k| a | people.list[k].tools);
+        let stones = super::supplies::carry(
+            people,
+            world,
+            Some(v.host_island),
+            v.home_island,
+            crew_tools,
+            day,
+        );
         for &j in &crew {
             let q = &mut people.list[j];
             let mine = q.tools & !v.tools_before;
@@ -1308,8 +1337,11 @@ fn visits_home(
         if seeds != 0 {
             text.push_str(&seed_text(seeds, &home_name));
         }
+        if stones != 0 {
+            text.push_str(&stone_text(stones, &home_name));
+        }
         people.crossings += 1;
-        if learned != 0 || taught != 0 || seeds != 0 {
+        if learned != 0 || taught != 0 || seeds != 0 || stones != 0 {
             news.push(PeopleNews {
                 kind: NewsKind::Crossing,
                 tile: dest,

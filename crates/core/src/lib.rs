@@ -13,6 +13,7 @@ pub mod events;
 pub mod fire;
 pub mod hydro;
 pub mod lakes;
+pub mod materials;
 pub mod math;
 pub mod people;
 pub mod rng;

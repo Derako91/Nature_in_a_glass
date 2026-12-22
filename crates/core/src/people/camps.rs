@@ -416,11 +416,19 @@ pub(super) fn camp_day(
             0.0
         };
         let target = FIRE_RESERVE + boat + if hut_needed { HUT_WOOD } else { 0.0 };
-        // Mit Steinbeil schafft man an einem Tag zwei Lasten.
+        // Mit Steinbeil schafft man an einem Tag zwei Lasten – sofern es
+        // Feuerstein gibt, um Beile zu schlagen.
+        let flint = super::supplies::has(
+            people,
+            world,
+            people.camps[ci].tile,
+            crate::materials::Material::Flint,
+            now / 24,
+        );
         let workers: Vec<usize> = present
             .iter()
             .flat_map(|&k| {
-                let n = if people.list[k].knows(super::Tool::Axe) {
+                let n = if flint && people.list[k].knows(super::Tool::Axe) {
                     2
                 } else {
                     1
@@ -557,9 +565,23 @@ pub(super) fn camp_day(
         .filter(|p| p.knows(super::Tool::Pot))
         .map(|p| p.camp)
         .collect();
-    for c in &mut people.camps {
+    // Tongefäße zerbrechen; ohne Ton macht man keine neuen.
+    let clay: Vec<bool> = people
+        .camps
+        .iter()
+        .map(|c| {
+            super::supplies::has(
+                people,
+                world,
+                c.tile,
+                crate::materials::Material::Clay,
+                now / 24,
+            )
+        })
+        .collect();
+    for (ci, c) in people.camps.iter_mut().enumerate() {
         let temp = weather.temp_at(world.tiles[c.tile as usize].elevation);
-        let pots = if potters.contains(&c.id) {
+        let pots = if clay[ci] && potters.contains(&c.id) {
             super::tools::POT_SPOIL
         } else {
             1.0
