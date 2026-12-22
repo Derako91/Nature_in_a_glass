@@ -7,6 +7,7 @@
 pub mod animals;
 pub mod appearance;
 pub mod climate;
+pub mod crops;
 pub mod erosion;
 pub mod events;
 pub mod fire;

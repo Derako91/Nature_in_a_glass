@@ -817,12 +817,26 @@ pub struct CampSprite {
 /// Gärten (v0.10, gestaltung.md 17.9): Feld und Zustand
 /// (`bare`, `sprout`, `growing`, `ripe`, `stubble`). Bild:
 /// `garden_<zustand>_<variante>` als Bodenüberlagerung auf der ganzen Raute.
-pub fn garden_tiles(people: &People, doy: u32) -> Vec<(u32, &'static str)> {
+/// Seit v0.25 mit der Pflanze (`tuber`, `grain`, `legume`): Bildname
+/// `garden_<pflanze>_<zustand>`, ersatzweise `garden_<zustand>` (gestaltung 16.14).
+pub fn garden_tiles(people: &People, doy: u32) -> Vec<(u32, &'static str, &'static str)> {
     people
         .gardens
         .iter()
-        .map(|g| (g.tile, g.stage(doy)))
+        .map(|g| (g.tile, g.stage(doy), g.plant().key()))
         .collect()
+}
+
+/// Nutzpflanzen einer Insel (v0.25): wild vorkommend und von Menschen
+/// mitgebracht (jeweils Bits von `crops::Crop`).
+pub fn island_crops(people: &People, island: &crate::world::Island) -> (u8, u8) {
+    let brought = people
+        .crops_brought
+        .iter()
+        .filter(|b| b.0 == island.id)
+        .fold(0u8, |a, b| a | b.1)
+        & !island.crops;
+    (island.crops, brought)
 }
 
 /// Feste Plätze der Hütten rund um die Feuerstelle.

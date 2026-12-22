@@ -601,9 +601,9 @@ fn draw_iso_gfx(
         big_boats_at[tile as usize].push((cond, image));
     }
     // Gärten: Zustand je Feld
-    let mut garden_at: Vec<Option<&'static str>> = vec![None; world.tiles.len()];
-    for (tile, stage) in ap::garden_tiles(&sim.people, sim.day_of_year()) {
-        garden_at[tile as usize] = Some(stage);
+    let mut garden_at: Vec<Option<(&'static str, &'static str)>> = vec![None; world.tiles.len()];
+    for (tile, stage, crop) in ap::garden_tiles(&sim.people, sim.day_of_year()) {
+        garden_at[tile as usize] = Some((stage, crop));
     }
     // Lagerplätze: immer sichtbar (sie sind Teil der Landschaft)
     let camps = ap::camp_sprites(&sim.people);
@@ -752,8 +752,12 @@ fn draw_iso_gfx(
                     tex_rect(&mut mesh, top_rect, oe, with_alpha(lit, o.alpha));
                 }
             }
-            if let Some(stage) = garden_at[i] {
-                match atlas.tile(&format!("garden_{stage}"), variant) {
+            if let Some((stage, crop)) = garden_at[i] {
+                // Bild je Pflanze, sonst das gemeinsame Gartenbild
+                match atlas
+                    .tile(&format!("garden_{crop}_{stage}"), variant)
+                    .or_else(|| atlas.tile(&format!("garden_{stage}"), variant))
+                {
                     Some(ge) => tex_rect(&mut mesh, top_rect, ge, lit),
                     None => garden_placeholder(&mut mesh, white, c, hw, hh, stage, light),
                 }

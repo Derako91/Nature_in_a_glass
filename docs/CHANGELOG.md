@@ -1,5 +1,17 @@
 # Änderungen
 
+## 0.25.0 – Nutzpflanzen: jede Insel hat ihre eigenen
+
+**Neu**
+- Drei **Nutzpflanzen** mit eigenem Lebensraum: **Knollen** mögen feuchten Boden, **Wildgetreide** eher trockenen und Wärme, dafür trägt es mehr, **Hülsenfrüchte** sind genügsam und vertragen Kühle, tragen aber etwas weniger.
+- **Wie auf der Erde:** Welche Arten auf einer Insel wild wachsen, steht mit der Welt fest, so wie Weizen ursprünglich nur in Vorderasien und die Kartoffel nur in den Anden wuchsen. Auf der Startinsel wachsen immer Knollen, oft auch mehr.
+- **Saatgut reist nur mit Menschen:** Wer von einem Lager mit Gärten übers Meer zieht oder zu Besuch fährt, nimmt Saatgut mit. Die Chronik meldet es („Im Gepäck: Saatgut von Knollen – das wuchs auf Möweneiland bisher nicht“).
+- Jeden Frühling sät man in jedem Garten die Art, die zu dem Feld am besten passt. So setzt sich Mitgebrachtes von selbst durch, wo es besser gedeiht.
+- Im Feld-Kasten steht die neue Zeile **Nutzpflanzen**: was auf der Insel wild wächst, mit „+“ davor, was Menschen mitgebracht haben. Gärten zeigen ihre Pflanze („Garten (Getreide) · wächst“).
+- Gärten können je Pflanze ein eigenes Bild bekommen (Auftrag an Codex, gestaltung 16.14). Bis dahin bleibt das bisherige Gartenbild.
+
+**Spielstände:** Format 23; ältere lassen sich laden (ihre Gärten tragen Knollen).
+
 ## 0.24.0 – Besuche zwischen den Inseln
 
 **Neu** (Inselwelt)
