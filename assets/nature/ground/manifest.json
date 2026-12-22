@@ -130,6 +130,240 @@
         "garden_stubble_2.png",
         "garden_stubble_3.png"
       ]
+    },
+    {
+      "id": "garden_tuber_sprout",
+      "group": "ground",
+      "size": [
+        128,
+        64
+      ],
+      "anchor": [
+        64,
+        32
+      ],
+      "display_size": [
+        64,
+        32
+      ],
+      "variants": 4,
+      "resolution_scale": 2,
+      "frames": 1,
+      "status": "garden_style_b_draft",
+      "files": [
+        "garden_tuber_sprout_0.png",
+        "garden_tuber_sprout_1.png",
+        "garden_tuber_sprout_2.png",
+        "garden_tuber_sprout_3.png"
+      ]
+    },
+    {
+      "id": "garden_tuber_growing",
+      "group": "ground",
+      "size": [
+        128,
+        64
+      ],
+      "anchor": [
+        64,
+        32
+      ],
+      "display_size": [
+        64,
+        32
+      ],
+      "variants": 4,
+      "resolution_scale": 2,
+      "frames": 1,
+      "status": "garden_style_b_draft",
+      "files": [
+        "garden_tuber_growing_0.png",
+        "garden_tuber_growing_1.png",
+        "garden_tuber_growing_2.png",
+        "garden_tuber_growing_3.png"
+      ]
+    },
+    {
+      "id": "garden_tuber_ripe",
+      "group": "ground",
+      "size": [
+        128,
+        64
+      ],
+      "anchor": [
+        64,
+        32
+      ],
+      "display_size": [
+        64,
+        32
+      ],
+      "variants": 4,
+      "resolution_scale": 2,
+      "frames": 1,
+      "status": "garden_style_b_draft",
+      "files": [
+        "garden_tuber_ripe_0.png",
+        "garden_tuber_ripe_1.png",
+        "garden_tuber_ripe_2.png",
+        "garden_tuber_ripe_3.png"
+      ]
+    },
+    {
+      "id": "garden_grain_sprout",
+      "group": "ground",
+      "size": [
+        128,
+        64
+      ],
+      "anchor": [
+        64,
+        32
+      ],
+      "display_size": [
+        64,
+        32
+      ],
+      "variants": 4,
+      "resolution_scale": 2,
+      "frames": 1,
+      "status": "garden_style_b_draft",
+      "files": [
+        "garden_grain_sprout_0.png",
+        "garden_grain_sprout_1.png",
+        "garden_grain_sprout_2.png",
+        "garden_grain_sprout_3.png"
+      ]
+    },
+    {
+      "id": "garden_grain_growing",
+      "group": "ground",
+      "size": [
+        128,
+        64
+      ],
+      "anchor": [
+        64,
+        32
+      ],
+      "display_size": [
+        64,
+        32
+      ],
+      "variants": 4,
+      "resolution_scale": 2,
+      "frames": 1,
+      "status": "garden_style_b_draft",
+      "files": [
+        "garden_grain_growing_0.png",
+        "garden_grain_growing_1.png",
+        "garden_grain_growing_2.png",
+        "garden_grain_growing_3.png"
+      ]
+    },
+    {
+      "id": "garden_grain_ripe",
+      "group": "ground",
+      "size": [
+        128,
+        64
+      ],
+      "anchor": [
+        64,
+        32
+      ],
+      "display_size": [
+        64,
+        32
+      ],
+      "variants": 4,
+      "resolution_scale": 2,
+      "frames": 1,
+      "status": "garden_style_b_draft",
+      "files": [
+        "garden_grain_ripe_0.png",
+        "garden_grain_ripe_1.png",
+        "garden_grain_ripe_2.png",
+        "garden_grain_ripe_3.png"
+      ]
+    },
+    {
+      "id": "garden_legume_sprout",
+      "group": "ground",
+      "size": [
+        128,
+        64
+      ],
+      "anchor": [
+        64,
+        32
+      ],
+      "display_size": [
+        64,
+        32
+      ],
+      "variants": 4,
+      "resolution_scale": 2,
+      "frames": 1,
+      "status": "garden_style_b_draft",
+      "files": [
+        "garden_legume_sprout_0.png",
+        "garden_legume_sprout_1.png",
+        "garden_legume_sprout_2.png",
+        "garden_legume_sprout_3.png"
+      ]
+    },
+    {
+      "id": "garden_legume_growing",
+      "group": "ground",
+      "size": [
+        128,
+        64
+      ],
+      "anchor": [
+        64,
+        32
+      ],
+      "display_size": [
+        64,
+        32
+      ],
+      "variants": 4,
+      "resolution_scale": 2,
+      "frames": 1,
+      "status": "garden_style_b_draft",
+      "files": [
+        "garden_legume_growing_0.png",
+        "garden_legume_growing_1.png",
+        "garden_legume_growing_2.png",
+        "garden_legume_growing_3.png"
+      ]
+    },
+    {
+      "id": "garden_legume_ripe",
+      "group": "ground",
+      "size": [
+        128,
+        64
+      ],
+      "anchor": [
+        64,
+        32
+      ],
+      "display_size": [
+        64,
+        32
+      ],
+      "variants": 4,
+      "resolution_scale": 2,
+      "frames": 1,
+      "status": "garden_style_b_draft",
+      "files": [
+        "garden_legume_ripe_0.png",
+        "garden_legume_ripe_1.png",
+        "garden_legume_ripe_2.png",
+        "garden_legume_ripe_3.png"
+      ]
     }
   ]
 }

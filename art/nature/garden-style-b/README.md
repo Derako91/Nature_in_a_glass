@@ -96,3 +96,15 @@ Sommer/Herbst wurden im tatsächlichen Release-Spiel ohne Bildüberschreibungen
 bei Zoom 8/32 verglichen. 128×64 ist die kompakte Bodenauflösung mit 2 px je
 Welteinheit; in der Nahansicht wird die Textur entsprechend vergrößert. Alle
 fünf Zustände stehen zusätzlich im Kontaktbogen zur visuellen Abnahme bereit.
+
+## Nutzpflanzen ab v0.25 (16.14)
+
+[Vergleich](crops.png) in Texturauflösung, keine Spielaufnahme. Von links
+Knollen, Wildgetreide und Hülsenfrüchte, von oben Keimung, Wachstum und Reife.
+Quelle ist die mit ImageGen erzeugte Tafel `sources/crops.png`. Der Export
+nutzt zwei Ausschnitte in je zwei Reihenrichtungen pro Zelle. Für Winter und
+Stoppeln greift die vorhandene Rückfalllogik auf die gemeinsamen Bilder zu.
+
+`python tools/nature/export_gardens.py` exportiert auch die 36 neuen Bilder.
+`python tools/nature/check_gardens.py` schreibt `crops-validation.json`.
+Die älteren Spielaufnahmen und validation.json betreffen nur die Grundbilder.

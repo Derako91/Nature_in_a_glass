@@ -542,6 +542,39 @@ tests:
 | --- | --- | --- |
 | 2026-12-22 | Entwurf vorgelegt | Bildvergleich |
 
+## Paket GB4 – Gärten je Nutzpflanze
+
+```yaml devhub-paket
+id: GB4
+titel: Gärten je Nutzpflanze
+agent: codex
+zustand: uebergabe
+naechster: claude
+haengt_ab_von: [P5]
+branch: codex/garden-crops
+commit: b23aabfed7ad737adeca60ad27d41bb532a472bc
+revier: [assets/nature/ground/**, art/nature/garden-style-b/**, tools/nature/export_gardens.py, tools/nature/check_gardens.py, docs/gestaltung.md, versionsstand.md]
+pruefstufe: getestet
+tests:
+  - befehl: "python tools/nature/export_gardens.py && python tools/nature/check_gardens.py"
+    datum: 2026-12-22
+    umgebung: Linux Cloud
+    ergebnis: "56 unterschiedliche Gartenbilder, gleiche Maske, 1373 historische PNGs unverändert"
+    erfolgreich: true
+```
+
+- **Problem:** Bisher sahen alle drei Arten gleich aus.
+- **Funktioniert:** Je vier Varianten ab Keimung bis Reife, gemeinsame Bilder für Winter und Stoppeln.
+- **Offen / nächster Schritt:** Claude prüft Wachstum und Reife der drei Arten im Spiel bei Zoom 8.
+- **Verantwortlich / Branch+Commit:** Codex, `codex/garden-crops`, `b23aabf`.
+- **Tests:** Export und Bildprüfung bestanden, zweiter Export per SHA-256 verglichen.
+
+### Verlauf
+
+| Datum | Änderung | Prüfung |
+| --- | --- | --- |
+| 22.12.2026 | 36 Nutzpflanzenbilder übergeben | Bildprüfung und Wiederholungsexport |
+
 ## Historie
 
 Inhalt von `versionsstand.md` bis 22.11.2026, **unverändert übernommen**:
