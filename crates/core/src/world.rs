@@ -208,6 +208,9 @@ pub struct Island {
     /// Wild vorkommende Nutzpflanzen (Bits von `crops::Crop`), seit Format 23.
     #[serde(default)]
     pub crops: u8,
+    /// Vorkommende Rohstoffe (Bits von `materials::Material`), seit Format 24.
+    #[serde(default)]
+    pub materials: u8,
 }
 
 /// Inseln ab dieser Größe haben eigene Nutzpflanzen (Felder).
@@ -552,6 +555,7 @@ impl World {
                             c as u32
                         },
                         crops: 0,
+                        materials: 0,
                     }
                 })
                 .collect();
@@ -559,6 +563,10 @@ impl World {
         // Wild vorkommende Nutzpflanzen: auch für ältere Spielstände ohne sie
         if self.islands.iter().all(|i| i.crops == 0) {
             self.assign_crops();
+        }
+        // Rohstoffe nach der Geologie: auch für ältere Spielstände ohne sie
+        if self.islands.iter().all(|i| i.materials == 0) {
+            self.assign_materials(&of);
         }
         self.island_of = of;
     }
@@ -585,6 +593,42 @@ impl World {
             // Auf der Startinsel wachsen immer Knollen – wie vor v0.25.
             if Some(island.id) == largest {
                 island.crops |= crate::crops::Crop::Tuber.bit();
+            }
+        }
+    }
+
+    /// Wo Feuerstein und Ton liegen – nach der Geologie, wie auf der Erde:
+    /// Feuerstein im Kalk der Hügel (je höher eine Insel, desto eher), Ton an
+    /// Ufern. Eigener Zufallsstrom. Auf der größten Insel (dort landet das
+    /// erste Boot) gibt es beides, damit das gewohnte Spiel gleich bleibt.
+    fn assign_materials(&mut self, of: &[u16]) {
+        use crate::materials::*;
+        let mut highest = vec![0.0f32; self.islands.len()];
+        for (i, &k) in of.iter().enumerate() {
+            if let Some(h) = highest.get_mut(k as usize) {
+                *h = h.max(self.tiles[i].elevation);
+            }
+        }
+        let mut rng = Rng::stream(self.seed, "rohstoffe");
+        let largest = self
+            .islands
+            .iter()
+            .max_by_key(|i| (i.tiles, std::cmp::Reverse(i.id)))
+            .map(|i| i.id);
+        for island in &mut self.islands {
+            if island.tiles < CROP_ISLAND {
+                continue;
+            }
+            let hills =
+                crate::math::clamp01((highest[island.id as usize] - HILL_HEIGHT) / HILL_HEIGHT);
+            if rng.chance(FLINT_FLAT + FLINT_HILLS * hills) {
+                island.materials |= Material::Flint.bit();
+            }
+            if rng.chance(CLAY_CHANCE) {
+                island.materials |= Material::Clay.bit();
+            }
+            if Some(island.id) == largest {
+                island.materials |= Material::Flint.bit() | Material::Clay.bit();
             }
         }
     }

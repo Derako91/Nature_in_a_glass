@@ -366,6 +366,45 @@ aktualisiert: 2026-12-22T20:00Z
 | 22.12.2026 | Nutzpflanzen gebaut (Claude), Commit `ea952cc`, Übergabe an Dennis | Workspace-Tests grün, Probe Seed 2024 × 100 Jahre |
 | 22.12.2026 | Angenommen durch Merge PR #37 (`91635f1`), Dennis | – (Merge ist Annahme, kein Test) |
 
+## Paket P6 – Rohstoffe nach der Geologie
+
+```yaml devhub-paket
+id: P6
+titel: "Inseln verschieden wie auf der Erde, Schritt 2: Feuerstein und Ton, Vorräte reisen mit (v0.26.0)"
+agent: claude
+zustand: in_arbeit
+naechster: claude
+haengt_ab_von: [P5]
+branch: claude/vibrant-meitner-8r0hoc
+commit: null
+revier: [Cargo.toml, Cargo.lock, crates/core/src/materials.rs, crates/core/src/lib.rs, crates/core/src/world.rs, crates/core/src/people.rs, crates/core/src/people/supplies.rs, crates/core/src/people/camps.rs, crates/core/src/people/tools.rs, crates/core/src/people/voyages.rs, crates/core/src/sim.rs, crates/core/tests/people.rs, crates/core/tests/simulation.rs, crates/app/src/main.rs, docs/CHANGELOG.md, docs/ROADMAP.md, decisions/0013-islands-differ-like-the-earth.md, versionsstand.md]
+pruefstufe: getestet
+tests:
+  - befehl: "cargo fmt --all --check; cargo clippy --release --all-targets -- -D warnings; cargo test --release --workspace -- --test-threads=2"
+    datum: 2026-12-22
+    umgebung: Cloud-Container (Linux)
+    ergebnis: "alles grün, neu materials_differ_and_tools_need_them und flint_travels_and_runs_out; Einzelinsel-Referenzwert unverändert"
+    erfolgreich: true
+  - befehl: "zz_voyage-Probe Seeds 2024–2028 (80/100 Jahre), Vergleich mit v0.25.0"
+    datum: 2026-12-22
+    umgebung: Cloud-Container (Linux)
+    ergebnis: "3 von 5 Welten unverändert; 2 Welten mit Inseln ohne Feuerstein kleiner (24→9, 17→11). Feld-Kasten zeigt „Ton, +Feuerstein“ (Seed 2024, Jahr 51, Feld 73,36)"
+    erfolgreich: true
+frage: null
+aktualisiert: 2026-12-22T22:00Z
+```
+
+- **Problem:** Werkzeuge entstanden überall gleich; die Inseln unterschieden sich nur in den Pflanzen (ADR 0013, Schritt 2).
+- **Funktioniert:** Feuerstein (Chance steigt mit Inselhöhe) und Ton je Insel aus Strom `rohstoffe`, Startinsel hat beides; Steinbeil/Tongefäß nur mit Rohstoff erfunden und wirksam; Vorrat reist bei Umzug, Besuch, Heimkehr mit (6 Jahre), Chronik meldet Ankunft und Ende; Feld-Kasten „Rohstoffe“. Spielstand-Format 24.
+- **Offen:** Abstimmung, ob Inseln ohne Feuerstein zu hart sind (Dennis); Schritt 3 gezielter Tausch.
+- **Nächster Schritt:** Dennis prüft und übernimmt den PR; danach baut die Release-Pipeline v0.26.0.
+- **Verantwortlich:** Claude → Dennis · **Branch/Commit:** siehe Block · **Tests:** siehe Block.
+
+### Verlauf P6
+| Datum | Änderung | Test |
+| --- | --- | --- |
+| 22.12.2026 | Rohstoffe gebaut (Claude) | Workspace-Tests grün, Vergleich 5 Seeds |
+
 ## Historie
 
 Inhalt von `versionsstand.md` bis 22.11.2026, **unverändert übernommen**:

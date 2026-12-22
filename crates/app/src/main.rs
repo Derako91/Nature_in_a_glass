@@ -1035,6 +1035,7 @@ impl App {
             ("Menschen", dash()),
             ("Lager", dash()),
             ("Nutzpflanzen", dash()),
+            ("Rohstoffe", dash()),
         ];
         let mut here: Vec<(u32, String)> = Vec::new();
         if let Some(i) = self.selected {
@@ -1078,6 +1079,11 @@ impl App {
                 let (wild, brought) = nig_core::appearance::island_crops(&self.sim.people, isl);
                 let text = nig_core::crops::short_list(wild, brought);
                 rows[18].1 = text;
+                // Rohstoffe: vorkommend und als Vorrat mitgebracht
+                let day = self.sim.time_hours / 24;
+                let all =
+                    nig_core::people::materials_on(&self.sim.people, world, Some(isl.id), day);
+                rows[19].1 = nig_core::materials::short_list(isl.materials, all & !isl.materials);
             }
             rows[2].1 = format!("{:.0} m", t.elevation);
             if !t.is_ocean() {

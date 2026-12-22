@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.26.0 – Rohstoffe: Feuerstein und Ton
+
+**Neu**
+- **Feuerstein** und **Ton** liegen nach der Geologie, wie auf der Erde: Feuerstein im Kalk der Hügel (je höher eine Insel, desto eher), Ton an den Ufern. Nicht jede Insel hat beides. Auf der Startinsel gibt es immer beides.
+- **Steinbeile** schlägt man nur, wo es Feuerstein gibt. **Tongefäße** brennt man nur, wo es Ton gibt. Ohne den Rohstoff erfindet niemand das Werkzeug, und wer es kennt, hat keinen Nutzen davon: Mit Beil schafft man doppelt so viel Holz, in Gefäßen verderben Vorräte langsamer.
+- **Vorräte reisen mit:** Wer übersetzt und das Werkzeug kennt, nimmt einen Vorrat des Rohstoffs mit, den es drüben nicht gibt. Er reicht etwa sechs Jahre. Ist er aufgebraucht, meldet es die Chronik („Auf Möweneiland ist der mitgebrachte Feuerstein aufgebraucht …“). Wer zu Besuch fährt oder heimkehrt, frischt ihn auf. Damit beginnt der Austausch zwischen den Inseln.
+- Im Feld-Kasten steht die neue Zeile **Rohstoffe**, mit „+“ für mitgebrachten Vorrat.
+
+**Spielstände:** Format 24; ältere lassen sich laden.
+
 ## 0.25.0 – Nutzpflanzen: jede Insel hat ihre eigenen
 
 **Neu**

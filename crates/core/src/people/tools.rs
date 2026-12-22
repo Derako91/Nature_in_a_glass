@@ -11,6 +11,7 @@
 //! Steinbeil – doppelt so viel Holz am Tag.
 
 use super::{Activity, NewsKind, People, PeopleNews, Person, Sex};
+use crate::materials::Material;
 use crate::rng::Rng;
 use crate::world::World;
 
@@ -129,6 +130,7 @@ pub(super) fn tools_day(
     news: &mut Vec<PeopleNews>,
 ) {
     // --- Erfinden aus dem Tun ---
+    let day = now / 24;
     let many_islands = super::voyages::big_islands(world) >= 2;
     for k in 0..people.list.len() {
         let p = &people.list[k];
@@ -147,9 +149,20 @@ pub(super) fn tools_day(
                 {
                     0.0004
                 }
-                Tool::Axe if p.activity == Activity::Build => 0.003,
-                // Am Lager mit Garten und gefülltem Vorrat, Lehm vom Ufer
-                Tool::Pot if pot_place(people, world, p) => 0.0005,
+                // Nur wo Feuerstein zu finden ist (oder mitgebracht wurde)
+                Tool::Axe
+                    if p.activity == Activity::Build
+                        && super::supplies::has(people, world, p.tile, Material::Flint, day) =>
+                {
+                    0.003
+                }
+                // Am Lager mit Garten und gefülltem Vorrat, Ton vom Ufer
+                Tool::Pot
+                    if pot_place(people, world, p)
+                        && super::supplies::has(people, world, p.tile, Material::Clay, day) =>
+                {
+                    0.0005
+                }
                 // Geschickt fischen, Netz und Beil kennen, an der Küste
                 Tool::Boat
                     if p.activity == Activity::Fish

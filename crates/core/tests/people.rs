@@ -1162,3 +1162,88 @@ fn seeds_travel_with_people() {
     let back = Simulation::from_json(&sim.to_json()).unwrap();
     assert_eq!(back.people.crops_brought, sim.people.crops_brought);
 }
+
+// ---------- v0.26: Rohstoffe ----------
+
+/// Feuerstein und Ton liegen nicht überall; auf der größten Insel gibt es
+/// beides. Ohne sie erfindet niemand Steinbeil oder Tongefäß.
+#[test]
+fn materials_differ_and_tools_need_them() {
+    use nig_core::materials::Material;
+    use nig_core::people::Tool;
+    use nig_core::world::{CROP_ISLAND, Shape};
+    let both = Material::Flint.bit() | Material::Clay.bit();
+    let arch = Simulation::with_shape(2024, 160, 160, Shape::Archipelago);
+    let big: Vec<_> = arch
+        .world
+        .islands
+        .iter()
+        .filter(|i| i.tiles >= CROP_ISLAND)
+        .collect();
+    let largest = big.iter().max_by_key(|i| i.tiles).unwrap();
+    assert_eq!(largest.materials, both);
+    assert!(big.iter().any(|i| i.materials != both), "überall alles");
+    let back = Simulation::from_json(&arch.to_json()).unwrap();
+    let mats = |s: &Simulation| {
+        s.world
+            .islands
+            .iter()
+            .map(|i| i.materials)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(mats(&back), mats(&arch));
+
+    // Dieselbe Insel wie im Tongefäß-Test, aber ohne Feuerstein und Ton
+    let mut sim = Simulation::new(5);
+    for isl in &mut sim.world.islands {
+        isl.materials = 0;
+    }
+    sim.advance_years(10);
+    arrive(&mut sim);
+    sim.advance_years(40);
+    assert!(!sim.people.list.iter().any(|p| p.knows(Tool::Axe)));
+    assert!(!sim.people.list.iter().any(|p| p.knows(Tool::Pot)));
+}
+
+/// Wer Steinbeile kennt und übersetzt, nimmt einen Vorrat Feuerstein mit;
+/// ist er aufgebraucht, meldet es die Chronik.
+#[test]
+fn flint_travels_and_runs_out() {
+    use nig_core::materials::Material;
+    let flint = Material::Flint.bit();
+    let (mut sim, home) = coastal_couples(63);
+    for isl in &mut sim.world.islands {
+        isl.materials = if isl.id == home { flint } else { 0 };
+    }
+    for _ in 0..20 {
+        sim.advance_years(1);
+        if sim.people.supplies.iter().any(|s| s.island != home) {
+            break;
+        }
+    }
+    let s = sim
+        .people
+        .supplies
+        .iter()
+        .find(|s| s.island != home)
+        .expect("kein Feuerstein übers Meer gekommen")
+        .clone();
+    assert_eq!(s.material, flint);
+    assert!(
+        sim.journal
+            .events
+            .iter()
+            .any(|e| e.message.contains("Vorrat Feuerstein")),
+        "Chronik meldet den Vorrat nicht"
+    );
+    let back = Simulation::from_json(&sim.to_json()).unwrap();
+    assert_eq!(back.people.supplies, sim.people.supplies);
+
+    // Ohne Nachschub geht er zur Neige.
+    let day = sim.time_hours / 24;
+    for x in &mut sim.people.supplies {
+        x.until_day = day + 1;
+    }
+    sim.advance_days(3);
+    assert!(!sim.people.supplies.iter().any(|x| x.until_day <= day + 1));
+}

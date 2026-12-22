@@ -37,12 +37,14 @@ mod camps;
 mod gardens;
 mod hunting;
 mod roles;
+mod supplies;
 mod tools;
 mod villages;
 mod voyages;
 pub use camps::{Camp, CampStage};
 pub use gardens::Garden;
 pub use roles::Role;
+pub use supplies::{Supply, has as has_material, materials_on};
 pub use tools::{TOOLS, Tool};
 pub use villages::{Village, village_of};
 pub use voyages::{BigBoat, Visit};
@@ -501,6 +503,9 @@ pub struct People {
     /// Format 23.
     #[serde(default)]
     pub crops_brought: Vec<(u32, u8)>,
+    /// Mitgebrachte Rohstoffe (seit Format 24).
+    #[serde(default)]
+    pub supplies: Vec<supplies::Supply>,
 }
 
 const FEMALE_NAMES: [&str; 30] = [
@@ -1701,6 +1706,7 @@ fn day(
     gardens::garden_day(people, world, weather, doy, now, rng, &mut news, effects);
     villages::village_day(people, world, now, rng, &mut news);
     tools::tools_day(people, world, now, rng, &mut news);
+    supplies::supplies_day(people, world, now, &mut news);
     hunting::hunting_day(people, animals, world, now, rng, &mut news);
     roles::roles_day(people, now);
     voyages::build_boats(people, world, now, &mut news);

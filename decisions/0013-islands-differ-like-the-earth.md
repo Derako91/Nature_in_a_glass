@@ -24,3 +24,10 @@ Auf der Erde hängt die Verteilung von zwei Dingen ab:
 - Die Chronik erzählt von Einführungen („bringen Saatgut von Wildgetreide mit – das gab es auf X bisher nicht“).
 - Neue Daten bleiben einfache Zahlen und Bits je Insel bzw. Lager, damit sie in der späteren zusammengefassten Rechnung (Etappe 3) weiter funktionieren.
 - Gestaltung (Codex): Gärten brauchen später ein Bild je Pflanzenart, Rohstoffe ein Kennzeichen im Gelände.
+
+## Nachtrag v0.26.0 (Schritt 2)
+
+Feuerstein und Ton sind umgesetzt, Erz folgt mit den Metallzeiten. Je Insel entscheidet ein eigener Zufallsstrom (`rohstoffe`). Die Chance auf Feuerstein steigt mit der Höhe der Insel (Kalk der Hügel), Ton hat eine feste Chance. Auf der größten Insel gibt es beides.
+
+Zu Rohstoffen, die es auf einer Insel nicht gibt, kommt ein **Vorrat**. Ihn bringt mit, wer übersetzt und das zugehörige Werkzeug kennt. Er reicht sechs Jahre, und jede weitere Überfahrt frischt ihn auf. Ohne Rohstoff wird das Werkzeug nicht erfunden und wirkt nicht (Beil: doppelte Holzlast; Gefäß: langsameres Verderben). Das Wissen geht dabei nicht verloren. So haben Besuche schon vor dem eigentlichen Tausch (Schritt 3) einen Nutzen, den man im Spiel sieht.
+
