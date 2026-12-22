@@ -1382,7 +1382,9 @@ mod tests {
             .filter(|(name, _, _)| name.starts_with("garden_"))
             .map(|(name, _, bytes)| (name.to_string(), decode(bytes).expect("Garten-PNG")))
             .collect();
-        assert_eq!(images.len(), 20);
+        // 5 Zustände × 4 Varianten, dazu je Nutzpflanze Keimung, Wachstum
+        // und Reife (gestaltung 16.14): 3 × 3 × 4
+        assert_eq!(images.len(), 20 + 36);
         let info = parse_manifests(embedded::MANIFESTS.iter().copied());
         let reference: Vec<_> = images["garden_bare_0"]
             .2
@@ -1392,26 +1394,36 @@ mod tests {
             .map(|p| p[3])
             .collect();
         let mut unique = std::collections::BTreeSet::new();
+        let mut names: Vec<String> = Vec::new();
         for stage in ["bare", "sprout", "growing", "ripe", "stubble"] {
             for variant in 0..4 {
-                let name = format!("garden_{stage}_{variant}");
-                let (w, h, px) = &images[&name];
-                assert_eq!((*w, *h), (128, 64));
-                assert_eq!(info.anchors[&name], Vec2::new(64.0, 32.0));
-                assert_eq!(info.display[&name], Vec2::new(64.0, 32.0));
-                assert!(
-                    px.as_chunks::<4>()
-                        .0
-                        .iter()
-                        .map(|p| p[3])
-                        .eq(reference.iter().copied())
-                );
-                assert_eq!(px[(32 * 128 + 64) * 4 + 3], 255);
-                for index in [0, 127, 63 * 128, 64 * 128 - 1] {
-                    assert_eq!(px[index * 4 + 3], 0);
-                }
-                assert!(unique.insert(px.clone()), "Gartenvariante doppelt: {name}");
+                names.push(format!("garden_{stage}_{variant}"));
             }
+        }
+        for crop in ["tuber", "grain", "legume"] {
+            for stage in ["sprout", "growing", "ripe"] {
+                for variant in 0..4 {
+                    names.push(format!("garden_{crop}_{stage}_{variant}"));
+                }
+            }
+        }
+        for name in names {
+            let (w, h, px) = &images[&name];
+            assert_eq!((*w, *h), (128, 64));
+            assert_eq!(info.anchors[&name], Vec2::new(64.0, 32.0));
+            assert_eq!(info.display[&name], Vec2::new(64.0, 32.0));
+            assert!(
+                px.as_chunks::<4>()
+                    .0
+                    .iter()
+                    .map(|p| p[3])
+                    .eq(reference.iter().copied())
+            );
+            assert_eq!(px[(32 * 128 + 64) * 4 + 3], 255);
+            for index in [0, 127, 63 * 128, 64 * 128 - 1] {
+                assert_eq!(px[index * 4 + 3], 0);
+            }
+            assert!(unique.insert(px.clone()), "Gartenvariante doppelt: {name}");
         }
     }
 
