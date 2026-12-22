@@ -445,6 +445,40 @@ aktualisiert: 2026-12-22T23:30Z
 | --- | --- | --- |
 | 22.12.2026 | Tausch gebaut (Claude), Commit `db68e0c`, Übergabe an Dennis | Workspace-Tests grün, Probe 5 Seeds |
 
+## Paket GB6 – Gemäßigter Mischwald
+
+```yaml devhub-paket
+id: GB6
+titel: Gemäßigter Mischwald
+agent: codex
+zustand: uebergabe
+naechster: dennis
+haengt_ab_von: []
+branch: codex/mischwald
+commit: 61dbae2bc31bfd1a30f001b8169a1e4561f73fba
+revier: [art/nature/mischwald/**, versionsstand.md]
+pruefstufe: getestet
+tests:
+  - befehl: "cd art/nature/mischwald && sha256sum *.png > /tmp/wald.sha && bash export.sh && sha256sum -c /tmp/wald.sha"
+    datum: 2026-12-22
+    umgebung: Linux Cloud
+    ergebnis: "Export bytegleich"
+    erfolgreich: true
+```
+
+- **Problem:** Unterschiedliche Wuchsformen in der Ferne erkennbar halten.
+- **Funktioniert:** Größenvergleich für Eiche, Birke und Fichte.
+- **Offen:** Dichte Gruppen und Kamerabewegung im Spiel.
+- **Nächster Schritt:** Dennis beurteilt die Kronen und die Höhe der Eiche.
+- **Verantwortlich / Branch+Commit:** Codex, codex/mischwald, 61dbae2
+- **Tests:** Maße geprüft, Wiederholungsexport identisch.
+
+### Verlauf
+
+| Datum | Änderung | Prüfung |
+| --- | --- | --- |
+| 2026-12-22 | Drei Entwürfe | Größenvergleich und Export |
+
 ## Historie
 
 Inhalt von `versionsstand.md` bis 22.11.2026, **unverändert übernommen**:
