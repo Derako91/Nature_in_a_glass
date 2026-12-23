@@ -4,7 +4,7 @@ use eframe::egui::{self, Color32, Mesh, Pos2, Rect, Shape, Stroke, Vec2};
 use nig_core::sim::{RILL_FLOW, STREAM_FLOW};
 use nig_core::world::POND_MM;
 use nig_core::{Simulation, Terrain, World};
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 
 use crate::atlas::{Atlas, Entry};
 
@@ -250,6 +250,62 @@ pub struct DrawResult {
 // nach vorn in Blickkoordinaten; „vorn“ sind die Nachbarn bei u+1 und v+1.
 
 static ROTATION: AtomicU8 = AtomicU8::new(0);
+
+/// Probe (v0.29): weiches Gelände – Feldecken folgen den Nachbarn, statt
+/// jedes Feld als Klötzchen zu zeichnen. Nur echte Klippen bleiben steil.
+static SMOOTH: AtomicBool = AtomicBool::new(false);
+
+/// Ab diesem Höhenunterschied (m) zwischen Nachbarn bleibt eine Wand stehen.
+const CLIFF_M: f32 = 6.0;
+
+pub fn set_smooth(on: bool) {
+    SMOOTH.store(on, Ordering::Relaxed);
+}
+
+pub fn smooth() -> bool {
+    SMOOTH.load(Ordering::Relaxed)
+}
+
+/// Kartenversatz einer Feldecke: Ecke (du, dv) der Raute im Bild (0,0 oben,
+/// 1,0 rechts, 1,1 unten, 0,1 links) → Gitterpunkt (x+ox, y+oy) der Karte.
+fn corner_offset(du: i32, dv: i32) -> (i32, i32) {
+    match rot() {
+        0 => (du, dv),
+        1 => (dv, 1 - du),
+        2 => (1 - du, 1 - dv),
+        _ => (1 - dv, du),
+    }
+}
+
+/// Höhe (m, nicht unter null) einer Feldecke: im weichen Gelände der Mittelwert
+/// der Felder am Gitterpunkt, die nicht durch eine Klippe getrennt sind.
+fn corner_height(world: &World, x: u32, y: u32, du: i32, dv: i32) -> f32 {
+    let i = world.idx(x, y);
+    let own = world.tiles[i].elevation.max(0.0);
+    if !smooth() || world.tiles[i].is_ocean() {
+        return own;
+    }
+    let (ox, oy) = corner_offset(du, dv);
+    let (gx, gy) = (x as i32 + ox, y as i32 + oy);
+    let (mut sum, mut n) = (0.0, 0.0);
+    for (tx, ty) in [(gx - 1, gy - 1), (gx, gy - 1), (gx - 1, gy), (gx, gy)] {
+        let e = if tx < 0 || ty < 0 || tx >= world.width as i32 || ty >= world.height as i32 {
+            0.0
+        } else {
+            world.tile(tx as u32, ty as u32).elevation.max(0.0)
+        };
+        if (e - own).abs() <= CLIFF_M {
+            sum += e;
+            n += 1.0;
+        }
+    }
+    sum / n
+}
+
+/// Die vier Eckhöhen eines Feldes in Bildreihenfolge oben, rechts, unten, links.
+fn corners(world: &World, x: u32, y: u32) -> [f32; 4] {
+    [(0, 0), (1, 0), (1, 1), (0, 1)].map(|(du, dv)| corner_height(world, x, y, du, dv))
+}
 
 /// Blickrichtung für alle folgenden Zeichen- und Kamerarechnungen.
 pub fn set_rotation(r: u8) {
@@ -611,17 +667,15 @@ fn draw_iso_gfx(
     let lit = night_tint(Color32::WHITE, light);
     let mut mesh = Mesh::with_texture(atlas.texture.id());
     let mut hovered = None;
-    let height_of = |x: i32, y: i32| -> f32 {
-        if x < 0 || y < 0 || x >= w as i32 || y >= h as i32 {
-            0.0
-        } else {
-            world.tile(x as u32, y as u32).elevation
-        }
-    };
+    // Mitte eines Feldes: im weichen Gelände auf der mittleren Eckhöhe
     let center_of = |i: usize| -> Pos2 {
         let (x, y) = world.xy(i);
-        origin + iso_center(x, y, w, h, z).to_vec2()
-            - Vec2::new(0.0, iso_lift(world.tiles[i].elevation, z))
+        let lift = if smooth() {
+            corners(world, x, y).iter().sum::<f32>() / 4.0
+        } else {
+            world.tiles[i].elevation
+        };
+        origin + iso_center(x, y, w, h, z).to_vec2() - Vec2::new(0.0, iso_lift(lift, z))
     };
     // Zoomstufen (gestaltung.md 4.3): im Überblick und bei schneller Zeit
     // keine Einzeltiere, sondern Spuren, wo Tiere leben.
@@ -747,7 +801,6 @@ fn draw_iso_gfx(
         {
             let i = world.idx(x, y);
             let t = &world.tiles[i];
-            let e = t.elevation;
             let c = center_of(i);
             if c.x < rect.left() - hw * 2.0
                 || c.x > rect.right() + hw * 2.0
@@ -758,28 +811,79 @@ fn draw_iso_gfx(
             }
             let ground = ap::ground(world, i);
             let variant = (nig_core::rng::hash2(x as i32, y as i32, world.seed) % 4) as u32;
-            let n = Pos2::new(c.x, c.y - hh);
-            let east = Pos2::new(c.x + hw, c.y);
-            let south = Pos2::new(c.x, c.y + hh);
-            let west = Pos2::new(c.x - hw, c.y);
-
-            // Seitenwände, in Streifen von 32 Bildpunkten gekachelt
-            let wall = atlas.tile(ground.wall_id(), 0);
-            for (drop, a, b, f) in [
+            // Rautenecken auf ihrer eigenen Höhe (im Klötzchen-Gelände alle gleich)
+            let flat = origin + iso_center(x, y, w, h, z).to_vec2();
+            let ch = corners(world, x, y);
+            let lift = |k: usize| Vec2::new(0.0, iso_lift(ch[k], z));
+            let n = Pos2::new(flat.x, flat.y - hh) - lift(0);
+            let east = Pos2::new(flat.x + hw, flat.y) - lift(1);
+            let south = Pos2::new(flat.x, flat.y + hh) - lift(2);
+            let west = Pos2::new(flat.x - hw, flat.y) - lift(3);
+            // Hänge im Licht: Licht kommt von rechts oben (gestaltung 3), Flächen,
+            // die nach rechts abfallen, sind heller, nach links dunkler.
+            let slope_light = if smooth() {
+                (1.0 + 0.05 * (ch[3] - ch[1]) + 0.03 * (ch[2] - ch[0])).clamp(0.7, 1.2)
+            } else {
+                1.0
+            };
+            // Bodenbild auf die (geneigte) Raute legen
+            let surf = |mesh: &mut Mesh, e: &Entry, col: Color32| {
+                let col = if slope_light == 1.0 {
+                    col
+                } else {
+                    let k = |v: u8| ((v as f32) * slope_light).min(255.0) as u8;
+                    Color32::from_rgba_premultiplied(k(col.r()), k(col.g()), k(col.b()), col.a())
+                };
+                let r = e.uv;
+                tex_quad(
+                    mesh,
+                    [n, east, south, west],
+                    [
+                        Pos2::new(r.center().x, r.top()),
+                        Pos2::new(r.right(), r.center().y),
+                        Pos2::new(r.center().x, r.bottom()),
+                        Pos2::new(r.left(), r.center().y),
+                    ],
+                    col,
+                );
+            };
+            // Eckhöhen der vorderen Nachbarn an den gemeinsamen Kanten
+            let neighbor = |dx: i32, dy: i32, k: [(i32, i32); 2]| -> [f32; 2] {
+                let (nx, ny) = (x as i32 + dx, y as i32 + dy);
+                if nx < 0 || ny < 0 || nx >= w as i32 || ny >= h as i32 {
+                    return [0.0; 2];
+                }
+                k.map(|(du, dv)| corner_height(world, nx as u32, ny as u32, du, dv))
+            };
+            // rechte Kante (rechts, unten) trifft beim Nachbarn u+1 auf (oben, links),
+            // linke Kante (unten, links) beim Nachbarn v+1 auf (rechts, oben)
+            let right_nb = neighbor(fx1, fy1, [(0, 0), (0, 1)]);
+            let left_nb = neighbor(fx2, fy2, [(1, 0), (0, 0)]);
+            let edge_drop =
+                |mine: f32, theirs: f32| (iso_lift(mine, z) - iso_lift(theirs, z)).max(0.0);
+            let walls = [
                 (
-                    iso_lift(e, z) - iso_lift(height_of(x as i32 + fx1, y as i32 + fy1), z),
+                    edge_drop(ch[1], right_nb[0]),
+                    edge_drop(ch[2], right_nb[1]),
                     east,
                     south,
                     0.72,
                 ),
                 (
-                    iso_lift(e, z) - iso_lift(height_of(x as i32 + fx2, y as i32 + fy2), z),
+                    edge_drop(ch[2], left_nb[1]),
+                    edge_drop(ch[3], left_nb[0]),
                     south,
                     west,
                     0.56,
                 ),
-            ] {
-                if drop <= 0.0 {
+            ];
+
+            // Seitenwände, in Streifen von 32 Bildpunkten gekachelt; im weichen
+            // Gelände nur noch an Klippen
+            let wall = atlas.tile(ground.wall_id(), 0);
+            for (da, db, a, b, f) in walls {
+                let drop = da.max(db);
+                if drop < 0.5 {
                     continue;
                 }
                 let col = shade(lit, f);
@@ -791,10 +895,11 @@ fn draw_iso_gfx(
                             let bottom = (top + seg).min(drop);
                             let v0 = we.uv.top();
                             let v1 = v0 + (we.uv.bottom() - v0) * ((bottom - top) / seg);
-                            let (dt, db) = (Vec2::new(0.0, top), Vec2::new(0.0, bottom));
+                            let ya = (Vec2::new(0.0, top.min(da)), Vec2::new(0.0, bottom.min(da)));
+                            let yb = (Vec2::new(0.0, top.min(db)), Vec2::new(0.0, bottom.min(db)));
                             tex_quad(
                                 &mut mesh,
-                                [a + dt, b + dt, b + db, a + db],
+                                [a + ya.0, b + yb.0, b + yb.1, a + ya.1],
                                 [
                                     Pos2::new(we.uv.left(), v0),
                                     Pos2::new(we.uv.right(), v0),
@@ -808,16 +913,26 @@ fn draw_iso_gfx(
                     }
                     _ => {
                         let base = night_tint(shade(tile_color(world, i, Layer::Nature), f), light);
-                        let d = Vec2::new(0.0, drop);
-                        solid(&mut mesh, [a, b, b + d, a + d], base);
+                        solid(
+                            &mut mesh,
+                            [a, b, b + Vec2::new(0.0, db), a + Vec2::new(0.0, da)],
+                            base,
+                        );
                     }
                 }
             }
 
             // Wasser über Geländestufen (16.9): Streifen auf der vorderen Wand
             for d in ap::stream_drops_turned(world, i, rot()) {
-                let (tx, ty) = world.xy(d.to as usize);
-                let drop = iso_lift(e, z) - iso_lift(height_of(tx as i32, ty as i32), z);
+                // Fallhöhe = Wand an dieser Stelle
+                let drop = match d.side {
+                    "right" => (walls[0].0 + walls[0].1) * 0.5,
+                    "left" => (walls[1].0 + walls[1].1) * 0.5,
+                    _ => walls[0].1.max(walls[1].0),
+                };
+                if drop < 1.0 {
+                    continue;
+                }
                 let (m, k) = match d.side {
                     "right" => (east + (south - east) * 0.5, -0.5),
                     "left" => (south + (west - south) * 0.5, 0.5),
@@ -829,8 +944,6 @@ fn draw_iso_gfx(
             }
 
             // Boden und Überlagerungen
-            let top_rect =
-                Rect::from_min_max(Pos2::new(c.x - hw, c.y - hh), Pos2::new(c.x + hw, c.y + hh));
             // Wasser darf animiert sein: `water_<art>_<variante>_f0…f3`
             // (langsam, 4 × 500 ms, nur bei 1 Std/s); sonst das Standbild.
             let animated = ground.is_water().then(|| {
@@ -848,7 +961,7 @@ fn draw_iso_gfx(
                 .flatten()
                 .or_else(|| atlas.tile(ground.asset_id(), variant))
             {
-                Some(ge) => tex_rect(&mut mesh, top_rect, ge, lit),
+                Some(ge) => surf(&mut mesh, ge, lit),
                 None => solid(
                     &mut mesh,
                     [n, east, south, west],
@@ -857,7 +970,7 @@ fn draw_iso_gfx(
             }
             for o in ap::overlays(t) {
                 if let Some(oe) = atlas.tile(o.id, variant) {
-                    tex_rect(&mut mesh, top_rect, oe, with_alpha(lit, o.alpha));
+                    surf(&mut mesh, oe, with_alpha(lit, o.alpha));
                 }
             }
             if let Some((stage, crop)) = garden_at[i] {
@@ -866,7 +979,7 @@ fn draw_iso_gfx(
                     .tile(&format!("garden_{crop}_{stage}"), variant)
                     .or_else(|| atlas.tile(&format!("garden_{stage}"), variant))
                 {
-                    Some(ge) => tex_rect(&mut mesh, top_rect, ge, lit),
+                    Some(ge) => surf(&mut mesh, ge, lit),
                     None => garden_placeholder(&mut mesh, white, c, hw, hh, stage, light),
                 }
             }
@@ -874,9 +987,7 @@ fn draw_iso_gfx(
                 // Glutsaum (Codex, Gruppe E): Bodenüberlagerung, 4 Bilder à 200 ms
                 let glow = atlas.get(&format!("fire_ground_0_f{}", fire_frame(&g, i, 0)));
                 match glow {
-                    Some(ge) => {
-                        tex_rect(&mut mesh, top_rect, ge, with_alpha(lit, 0.6 + 0.4 * t.fire))
-                    }
+                    Some(ge) => surf(&mut mesh, ge, with_alpha(lit, 0.6 + 0.4 * t.fire)),
                     None => solid(
                         &mut mesh,
                         [n, east, south, west],
@@ -901,7 +1012,7 @@ fn draw_iso_gfx(
                         continue;
                     }
                     match entries[variant as usize] {
-                        Some(te) => tex_rect(&mut mesh, top_rect, te, with_alpha(lit, d)),
+                        Some(te) => surf(&mut mesh, te, with_alpha(lit, d)),
                         // Platzhalter, bis es die Spurenbilder gibt: Hauch
                         // der Kartenfarbe
                         None => solid(
@@ -919,12 +1030,12 @@ fn draw_iso_gfx(
                 let state = if piece.wet { "wet" } else { "dry" };
                 let base = format!("stream_{state}_{}", piece.size);
                 if let Some(ce) = atlas.get(&format!("{base}_c")) {
-                    tex_rect(&mut mesh, top_rect, ce, lit);
+                    surf(&mut mesh, ce, lit);
                     for &d in &piece.dirs {
                         if let Some(de) =
                             atlas.get(&format!("{base}_{}", ap::STREAM_DIRS[view_dir(d)]))
                         {
-                            tex_rect(&mut mesh, top_rect, de, lit);
+                            surf(&mut mesh, de, lit);
                         }
                     }
                 } else {
@@ -1809,6 +1920,10 @@ pub fn draw(
         }
         if right {
             rotate_camera(cam, &sim.world, 1);
+        }
+        // Probe: G schaltet zwischen Klötzchen und weichem Gelände um
+        if !typing && ui.input(|i| i.key_pressed(egui::Key::G)) {
+            set_smooth(!smooth());
         }
     }
 
