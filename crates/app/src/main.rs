@@ -1860,6 +1860,7 @@ impl eframe::App for App {
                         time_s: ui.input(|i| i.time),
                         animate: self.speed == 0 && self.running,
                         day_frac: (self.sim.hour_of_day() as f32 + self.owed_hours as f32) / 24.0,
+                        day: self.sim.time_hours / 24,
                         hourly: self.speed == 0,
                     }),
             );

@@ -619,14 +619,14 @@ aktualisiert: 2026-12-23T12:00Z
 
 ```yaml devhub-paket
 id: K2
-titel: "Weiches Gelände: Hänge, Strände, weiche Übergänge, Klippen nur an Fels und Steilküste (v0.29.0)"
+titel: "Weiches Gelände (Hänge, Strände, Übergänge, Klippen nur an Fels und Steilküste) und natürlichere Tierbewegung (v0.29.0)"
 agent: claude
 zustand: in_arbeit
 naechster: claude
 haengt_ab_von: [K1]
 branch: claude/vibrant-meitner-8r0hoc
 commit: dde3a1175c887bf002f8110f152eaa6cce9e290d
-revier: [Cargo.toml, Cargo.lock, CLAUDE.md, crates/app/src/view.rs, crates/app/src/main.rs, docs/CHANGELOG.md, docs/gestaltung.md, versionsstand.md]
+revier: [Cargo.toml, Cargo.lock, CLAUDE.md, crates/app/src/view.rs, crates/app/src/view/relief.rs, crates/app/src/main.rs, crates/core/src/appearance.rs, docs/CHANGELOG.md, docs/gestaltung.md, versionsstand.md]
 pruefstufe: getestet
 tests:
   - befehl: "cargo fmt --all --check; cargo clippy --release --all-targets -- -D warnings; cargo test --release --workspace"
@@ -645,7 +645,8 @@ aktualisiert: 2026-12-23T13:30Z
 
 - **Problem:** Die Insel bestand aus Klötzchen; Dennis wünscht am 23.12.2026 weichere Formen, „wirklich wie 3D-Welt langsam“, ruhig beim Drehen und Zoomen.
 - **Funktioniert:** Geglättetes Relief (`crates/app/src/view/relief.rs`), Eckhöhen je Gitterpunkt, Strände auf Meereshöhe, Wände nur im Gebirge (>15 m) und an Steilküsten (>8 m), Böden, Überlagerungen und Licht je Ecke verblendet, Fußpunkte auf dem Hang. Taste G / `--kantig` für die alte Ansicht. Nur Darstellung, Kern unverändert. Zweite Runde auf Wunsch von Dennis: „bessere Übergänge, sanfteres Gefälle, Strand, Klippen wo wirklich Klippen sind“.
-- **Offen:** Kartenansicht und Farbebenen ohne Verblendung (nur Hänge). Hirsche: natürlichere Bewegung folgt als eigenes Paket.
+- **Tiere:** Auf Wunsch von Dennis („bei den Hirschen fehlen mir natürliche Bewegungen“) gehen Hirsche, Wölfe und Füchse bei 1 Std/s in Etappen mit Fresspausen, Schrittbild nach Strecke, Blickrichtung aus der Bewegung im Bild (`wander` in view.rs; `AnimalSprite.prev_pos`/`key` neu, nur Darstellung). Mehr Bewegungsbilder bei Codex (gestaltung 16.17).
+- **Offen:** Kartenansicht und Farbebenen ohne Verblendung (nur Hänge). Einzelne Erdkanten neben Felsvorsprüngen.
 - **Nächster Schritt:** Dennis sieht sich die Bilder an und entscheidet über den PR.
 - **Verantwortlich:** Claude → Dennis · **Branch/Commit:** siehe Block · **Tests:** siehe Block.
 

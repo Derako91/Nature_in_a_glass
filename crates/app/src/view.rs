@@ -712,6 +712,8 @@ pub struct Gfx<'a> {
     pub animate: bool,
     /// Anteil des Tages (0..1) für das Gleiten.
     pub day_frac: f32,
+    /// Laufender Tag (für Bewegungsmuster der Tiere).
+    pub day: u64,
     /// Bei 1 Std/s (auch angehalten): Menschen schlafen nachts, gehen morgens.
     pub hourly: bool,
 }
@@ -727,6 +729,95 @@ fn tex_quad(mesh: &mut Mesh, p: [Pos2; 4], uv: [Pos2; 4], c: Color32) {
     }
     mesh.add_triangle(i, i + 1, i + 2);
     mesh.add_triangle(i, i + 2, i + 3);
+}
+
+/// Wo ein Tier gerade steht und ob es geht.
+struct Stroll {
+    pos: Pos2,
+    moving: bool,
+    /// zurückgelegte Strecke der laufenden Etappe (Bildpunkte, für die Schritte)
+    travelled: f32,
+    /// Blick nach rechts (aus der letzten Bewegung im Bild)
+    right: Option<bool>,
+}
+
+/// Etappen je Tag: Tiere gehen ein Stück, fressen, gehen weiter.
+const STROLL_STAGES: usize = 6;
+/// Anteil einer Etappe, in dem das Tier geht (der Rest: fressen, schauen).
+const STROLL_WALK: f32 = 0.5;
+
+/// Weg eines Tiers über den Tag von `from` (gestern) nach `to` (heute) in
+/// Etappen mit Pausen und kleinen Umwegen. Am Tagesanfang und -ende steht es
+/// genau an seinem Platz, so schließen die Tage lückenlos an. Rennende Tiere
+/// laufen ohne Pause durch. Nur Darstellung.
+fn wander(seed: u64, from: Pos2, to: Pos2, frac: f32, run: bool, hw: f32, hh: f32) -> Stroll {
+    let frac = frac.clamp(0.0, 0.9999);
+    if run {
+        let pos = from + (to - from) * frac;
+        let dx = to.x - from.x;
+        return Stroll {
+            pos,
+            moving: true,
+            travelled: (to - from).length() * frac,
+            right: (dx.abs() > 0.5).then_some(dx > 0.0),
+        };
+    }
+    // Zufall je Tier und Tag (`seed`), unabhängig von der Kamera
+    let unit = |k: u64| {
+        let h = nig_core::rng::hash2(k as i32, (k >> 32) as i32, seed);
+        (h % 10_000) as f32 / 10_000.0
+    };
+    // Anteil der Strecke je Etappe: manche Etappen bleibt es (nur fressen)
+    let mut weight = [0.0f32; STROLL_STAGES];
+    for (k, w) in weight.iter_mut().enumerate() {
+        let r = unit(k as u64 * 3 + 1);
+        *w = if r < 0.3 { 0.0 } else { 0.5 + r };
+    }
+    let total: f32 = weight.iter().sum();
+    let mut points = [from; STROLL_STAGES + 1];
+    let mut done = 0.0;
+    for k in 1..=STROLL_STAGES {
+        done += if total > 0.0 {
+            weight[k - 1] / total
+        } else {
+            1.0 / STROLL_STAGES as f32
+        };
+        let base = from + (to - from) * done;
+        points[k] = if k == STROLL_STAGES {
+            to
+        } else {
+            // kleiner Umweg beim Grasen
+            base + Vec2::new(
+                (unit(k as u64 * 3 + 2) - 0.5) * hw * 0.5,
+                (unit(k as u64 * 3 + 3) - 0.5) * hh * 0.5,
+            )
+        };
+    }
+    let t = frac * STROLL_STAGES as f32;
+    let stage = (t as usize).min(STROLL_STAGES - 1);
+    let local = t - stage as f32;
+    let (a, b) = (points[stage], points[stage + 1]);
+    let e = if local < STROLL_WALK {
+        let x = local / STROLL_WALK;
+        x * x * (3.0 - 2.0 * x)
+    } else {
+        1.0
+    };
+    let moving = local < STROLL_WALK && (b - a).length() > 1.0;
+    // Blickrichtung: laufende Etappe, sonst die letzte mit Bewegung, sonst die nächste
+    let facing = |k: usize| {
+        let dx = points[k + 1].x - points[k].x;
+        (dx.abs() > 0.5).then_some(dx > 0.0)
+    };
+    let right = facing(stage)
+        .or_else(|| (0..stage).rev().find_map(facing))
+        .or_else(|| (stage + 1..STROLL_STAGES).find_map(facing));
+    Stroll {
+        pos: a + (b - a) * e,
+        moving,
+        travelled: (b - a).length() * e,
+        right,
+    }
 }
 
 /// Wie `tex_quad`, aber mit eigener Farbe je Ecke (weiche Übergänge).
@@ -1296,35 +1387,60 @@ fn draw_iso_gfx(
                         }
                     }
                     Thing::Animal(a) => {
-                        // Bei schneller Zeit kein Laufen: stehen bzw. ruhen (15.5)
-                        let (state, frames, ms) = match (a.state, g.animate) {
-                            ("rest", _) => ("rest", 1, 1000.0),
-                            ("walk", true) => ("walk", 4, 200.0),
-                            ("run", true) => ("run", 4, 100.0),
-                            _ => ("graze", 2, 600.0),
-                        };
-                        let frame = if g.animate {
-                            ((g.time_s * 1000.0 / ms) as u64 % frames) as u32
-                        } else {
-                            0
-                        };
-                        let Some(name) = atlas.animal_name(a.id, a.variant, state, a.dir, frame)
-                        else {
-                            continue;
-                        };
-                        let mut foot =
-                            c + Vec2::new(a.pos.0 * hw, a.pos.1 * hh) - slope(a.pos.0, a.pos.1);
-                        if g.animate && a.prev_tile != a.tile {
-                            let from = center_of(a.prev_tile as usize)
-                                + Vec2::new(a.pos.0 * hw, a.pos.1 * hh);
-                            foot = from + (foot - from) * g.day_frac;
-                        }
                         // Alle Bilder einer Art messen sich am ersten
                         // Fressbild, damit sie gleich groß erscheinen (15.3).
                         let reference = atlas
                             .animal_name(a.id, a.variant, "graze", a.dir, 0)
-                            .unwrap_or_else(|| name.clone());
+                            .unwrap_or_default();
                         let width = display_width(atlas, &reference, animal_width(a.id));
+                        let here =
+                            c + Vec2::new(a.pos.0 * hw, a.pos.1 * hh) - slope(a.pos.0, a.pos.1);
+                        // Bei schneller Zeit kein Laufen: stehen bzw. ruhen (15.5).
+                        // Bei 1 Std/s gehen Tiere in Etappen mit Fresspausen; die
+                        // Beine bewegen sich nur beim Gehen, passend zur Strecke.
+                        let (foot, state, frame, right) = if !g.animate || a.state == "rest" {
+                            let state = if a.state == "rest" { "rest" } else { "graze" };
+                            let frame = if g.animate && state == "graze" {
+                                ((g.time_s * 1000.0 / 600.0) as u64 % 2) as u32
+                            } else {
+                                0
+                            };
+                            (here, state, frame, a.dir == "r")
+                        } else {
+                            let from = if a.prev_tile != a.tile {
+                                let (px, py) = world.xy(a.prev_tile as usize);
+                                let s = tile_shape(world, px, py, origin, z);
+                                let off = ground_at(s.heights, a.prev_pos.0, a.prev_pos.1)
+                                    - s.heights.iter().sum::<f32>() / 4.0;
+                                s.c + Vec2::new(a.prev_pos.0 * hw, a.prev_pos.1 * hh)
+                                    - Vec2::new(0.0, iso_lift(off.max(0.0), z))
+                            } else {
+                                here
+                            };
+                            let run = a.state == "run";
+                            let seed = (a.key as u64) << 32 ^ g.day ^ (a.tile as u64) << 12;
+                            let m = wander(seed, from, here, g.day_frac, run, hw, hh);
+                            let stride = width * scale * if run { 0.45 } else { 0.22 };
+                            let walk_frame = ((m.travelled / stride.max(1.0)) as u64 % 4) as u32;
+                            let right = m.right.unwrap_or(a.dir == "r");
+                            if run {
+                                (m.pos, "run", walk_frame, right)
+                            } else if m.moving {
+                                (m.pos, "walk", walk_frame, right)
+                            } else {
+                                let f =
+                                    ((g.time_s * 1000.0 / 600.0 + a.key as f64) as u64 % 2) as u32;
+                                (m.pos, "graze", f, right)
+                            }
+                        };
+                        let dir = if right { "r" } else { "l" };
+                        let Some(name) = atlas.animal_name(a.id, a.variant, state, dir, frame)
+                        else {
+                            continue;
+                        };
+                        let reference = atlas
+                            .animal_name(a.id, a.variant, "graze", dir, 0)
+                            .unwrap_or_else(|| name.clone());
                         // Aus einem anderen Bildsatz (alt neben neu): eigenes Maß
                         let own = display_width(atlas, &name, animal_width(a.id));
                         let tint = shade(lit, 1.0 - 0.25 * a.weakness);
@@ -2475,16 +2591,20 @@ mod tests {
                 for x in 1..47u32 {
                     let (nx, ny) = ((x as i32 + rx) as u32, (y as i32 + ry) as u32);
                     let (a, b) = (world.idx(x, y), world.idx(nx, ny));
-                    let water = |i: usize| relief::with(world, |r| r.ground[i].is_water());
-                    let cliff = relief::with(world, |r| r.cliff(a, b));
-                    if cliff || water(a) || water(b) {
+                    if world.tiles[a].is_ocean() || world.tiles[b].is_ocean() {
                         continue;
                     }
-                    // rechte Kante: meine Ecken rechts/unten = Nachbars oben/links
+                    // rechte Kante: meine Ecken rechts/unten = Nachbars oben/links,
+                    // wo am Gitterpunkt keine Klippe liegt
                     let mine = corners(world, x, y);
                     let theirs = corners(world, nx, ny);
-                    assert!((mine[1] - theirs[0]).abs() < 1e-3, "{x},{y} turn {turn}");
-                    assert!((mine[2] - theirs[3]).abs() < 1e-3, "{x},{y} turn {turn}");
+                    for (k, j, du, dv) in [(1, 0, 1, 0), (2, 3, 1, 1)] {
+                        let (gx, gy) = grid_point(x, y, du, dv);
+                        if relief::with(world, |r| r.cliff_at(gx, gy)) {
+                            continue;
+                        }
+                        assert!((mine[k] - theirs[j]).abs() < 1e-3, "{x},{y} turn {turn}");
+                    }
                 }
             }
         }
@@ -2518,6 +2638,10 @@ mod tests {
                     }
                     let gx = x.max(jx) as i32;
                     let gy = y.max(jy) as i32;
+                    // ohne Steilküste an dieser Ecke
+                    if r.cliff_at(gx, gy) {
+                        continue;
+                    }
                     assert_eq!(r.corner(i, gx, gy).height, 0.0);
                     beach += 1;
                 }

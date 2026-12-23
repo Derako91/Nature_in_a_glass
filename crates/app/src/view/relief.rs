@@ -3,8 +3,9 @@
 //! Helligkeit und eigene Anteile der Bodenbilder, die sich Nachbarfelder an
 //! derselben Ecke teilen. So verlaufen Hänge, Licht und Böden ohne Kanten
 //! ineinander. Nur echte Klippen trennen Felder: Gebirge mit großem
-//! Höhensprung und Steilküsten; Erde bildet immer Hänge. Reine Darstellung – die Simulation rechnet weiter mit
-//! ganzen Feldern.
+//! Höhensprung und Steilküsten; Erde bildet immer Hänge. Nur das Meer bleibt
+//! eben; Teiche und Seen folgen dem Gelände. Reine Darstellung – die
+//! Simulation rechnet weiter mit ganzen Feldern.
 
 use nig_core::appearance::{self as ap, Ground};
 use nig_core::{Terrain, World};
@@ -23,7 +24,7 @@ pub const OVERLAYS: [&str; 6] = [
 
 /// Ab diesem Höhensprung (m) zwischen Nachbarn steht eine Wand, wenn die
 /// höhere Seite Gebirge ist.
-pub const ROCK_CLIFF_M: f32 = 15.0;
+pub const ROCK_CLIFF_M: f32 = 35.0;
 /// Land, das höher als dies (m) direkt ans Meer stößt, bricht als Steilküste ab;
 /// tieferes Land läuft als Strand ins Wasser.
 pub const COAST_CLIFF_M: f32 = 8.0;
@@ -100,7 +101,7 @@ impl Relief {
             for y in 0..r.h as i32 {
                 for x in 0..r.w as i32 {
                     let i = r.idx(x, y);
-                    if r.ground[i].is_water() {
+                    if r.ocean[i] {
                         continue;
                     }
                     let (mut sum, mut cnt) = (0.0, 0.0);
@@ -130,14 +131,23 @@ impl Relief {
         (x >= 0 && y >= 0 && x < self.w as i32 && y < self.h as i32).then(|| self.idx(x, y))
     }
 
+    /// Liegt an diesem Gitterpunkt irgendwo eine Klippe? (für Tests)
+    #[cfg(test)]
+    pub fn cliff_at(&self, gx: i32, gy: i32) -> bool {
+        let four: Vec<usize> = [(gx - 1, gy - 1), (gx, gy - 1), (gx - 1, gy), (gx, gy)]
+            .iter()
+            .filter_map(|&(x, y)| self.get(x, y))
+            .collect();
+        four.iter().any(|&a| four.iter().any(|&b| self.cliff(a, b)))
+    }
+
     fn fits(&self, world: &World) -> bool {
         self.w == world.width && self.h == world.height && self.seed == world.seed
     }
 
     /// Trennt eine Klippe die Felder `a` und `b`?
     pub fn cliff(&self, a: usize, b: usize) -> bool {
-        let (wa, wb) = (self.ground[a].is_water(), self.ground[b].is_water());
-        if wa && wb {
+        if self.ocean[a] && self.ocean[b] {
             return false;
         }
         if self.ocean[a] != self.ocean[b] {
@@ -160,21 +170,42 @@ impl Relief {
     /// Ecke am Gitterpunkt (gx, gy) des Feldes `i`; die vier Felder am Punkt
     /// sind (gx−1, gy−1), (gx, gy−1), (gx−1, gy), (gx, gy).
     pub fn corner(&self, i: usize, gx: i32, gy: i32) -> Corner {
-        // Die vier Felder am Punkt in Gruppen teilen, die keine Klippe trennt
-        // (auch über ein drittes Feld hinweg). Alle Felder einer Gruppe teilen
-        // sich dieselbe Ecke, so schließen Nachbarn lückenlos aneinander.
+        // Die vier Felder am Punkt in Gruppen teilen, die keine Klippe trennt.
+        // Alle Felder einer Gruppe teilen sich dieselbe Ecke, so schließen
+        // Nachbarn lückenlos aneinander. Zusammengelegt wird das ähnlichste Paar
+        // zuerst und nur, wenn danach keine Klippe in derselben Gruppe liegt: So
+        // bleibt eine Klippe an beiden Enden ihrer Kante getrennt (ganze Wand
+        // statt auslaufender Keile).
         let four: [Option<usize>; 4] = [(gx - 1, gy - 1), (gx, gy - 1), (gx - 1, gy), (gx, gy)]
             .map(|(tx, ty)| self.get(tx, ty));
         let mut group = [0usize, 1, 2, 3];
-        for _ in 0..3 {
-            for a in 0..4 {
-                for b in 0..4 {
-                    if let (Some(ta), Some(tb)) = (four[a], four[b])
-                        && !self.cliff(ta, tb)
-                    {
-                        let g = group[a].min(group[b]);
-                        group[a] = g;
-                        group[b] = g;
+        let mut pairs: Vec<(f32, usize, usize)> = Vec::with_capacity(6);
+        for a in 0..4 {
+            for b in a + 1..4 {
+                if let (Some(ta), Some(tb)) = (four[a], four[b])
+                    && !self.cliff(ta, tb)
+                {
+                    pairs.push(((self.elevation[ta] - self.elevation[tb]).abs(), a, b));
+                }
+            }
+        }
+        pairs.sort_by(|p, q| p.0.total_cmp(&q.0).then((p.1, p.2).cmp(&(q.1, q.2))));
+        for (_, a, b) in pairs {
+            let (ga, gb) = (group[a], group[b]);
+            if ga == gb {
+                continue;
+            }
+            let clash = (0..4).any(|p| {
+                (0..4).any(|q| {
+                    group[p] == ga
+                        && group[q] == gb
+                        && matches!((four[p], four[q]), (Some(tp), Some(tq)) if self.cliff(tp, tq))
+                })
+            });
+            if !clash {
+                for g in group.iter_mut() {
+                    if *g == gb {
+                        *g = ga;
                     }
                 }
             }
@@ -189,19 +220,20 @@ impl Relief {
                 members[k] = four[k];
             }
         }
-        // Wasser bleibt eben.
-        if self.ground[i].is_water() {
+        // Das Meer bleibt eben. Teiche und Seen folgen dem Gelände wie Land:
+        // Ihr Wasser steht oft gestuft am Hang.
+        if self.ocean[i] {
             return Corner {
                 height: self.level[i],
                 members,
             };
         }
-        // Grenzt Wasser an die Ecke, liegt sie auf dem Wasserspiegel: Strand und
-        // Seeufer laufen flach ins Wasser.
+        // Grenzt das Meer an die Ecke, liegt sie auf Meereshöhe: Strände laufen
+        // flach ins Wasser.
         let water = members
             .iter()
             .flatten()
-            .filter(|&&j| self.ground[j].is_water())
+            .filter(|&&j| self.ocean[j])
             .map(|&j| self.level[j])
             .fold(None, |m: Option<f32>, l| Some(m.map_or(l, |m| m.min(l))));
         let height = match water {
