@@ -252,8 +252,8 @@ fn main() -> eframe::Result {
                 app.camera.zoom = z.clamp(0.4, view::MAX_ZOOM);
             }
             app.camera.rotation = turn % 4;
-            // `--weich`: Probe mit weichem Gelände
-            view::set_smooth(std::env::args().any(|a| a == "--weich"));
+            // `--kantig`: Gelände als Klötzchen wie vor v0.29
+            view::set_smooth(!std::env::args().any(|a| a == "--kantig"));
             view::set_rotation(app.camera.rotation);
             if let Some((x, y)) = select {
                 let w = &app.sim.world;

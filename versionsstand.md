@@ -615,6 +615,45 @@ aktualisiert: 2026-12-23T12:00Z
 | 23.12.2026 | Drehbare Kamera gebaut (Claude), Commit `208b7a2`, Übergabe an Dennis | Workspace-Tests grün, Bilder in 4 Richtungen |
 | 23.12.2026 | Angenommen durch Merge PR #44 (`3045e46`), Dennis | – (Merge ist Annahme, kein Test) |
 
+## Paket K2 – Weiches Gelände
+
+```yaml devhub-paket
+id: K2
+titel: "Isometrische Ansicht mit Hängen statt Klötzchen, Klippen bleiben (v0.29.0)"
+agent: claude
+zustand: in_arbeit
+naechster: claude
+haengt_ab_von: [K1]
+branch: claude/vibrant-meitner-8r0hoc
+commit: null
+revier: [Cargo.toml, Cargo.lock, CLAUDE.md, crates/app/src/view.rs, crates/app/src/main.rs, docs/CHANGELOG.md, docs/gestaltung.md, versionsstand.md]
+pruefstufe: getestet
+tests:
+  - befehl: "cargo fmt --all --check; cargo clippy --release --all-targets -- -D warnings; cargo test --release --workspace"
+    datum: 2026-12-23
+    umgebung: Cloud-Container (Linux)
+    ergebnis: "alles grün, neu smooth_corners_meet_their_neighbors und ground_at_hits_the_corners; Simulation unverändert"
+    erfolgreich: true
+  - befehl: "nature-in-a-glass --seed 2024 --groesse inselwelt --years 10 --menschen --bei 95,21 --danach 40 --select 67,43 --zoom 8|3 [--kantig] [--drehen 2] [--layer hoehe]"
+    datum: 2026-12-23
+    umgebung: Cloud-Container (xvfb)
+    ergebnis: "Hänge geschlossen ohne Lücken, Klippen und Wasser richtig, Hütten und Bäume auf dem Hang, Farbebenen folgen"
+    erfolgreich: true
+frage: null
+aktualisiert: 2026-12-23T13:30Z
+```
+
+- **Problem:** Die Insel bestand aus Klötzchen; Dennis wünscht am 23.12.2026 weichere Formen, „wirklich wie 3D-Welt langsam“, ruhig beim Drehen und Zoomen.
+- **Funktioniert:** Eckhöhen aus dem Mittel der Nachbarn, Wände nur an Klippen über 40 m, Licht auf Hängen, Fußpunkte auf dem Hang, Auswahlrahmen und Farbebenen folgen. Taste G / `--kantig` für die alte Ansicht. Nur Darstellung, Kern unverändert.
+- **Offen:** Weiche Küstenlinie, Übergänge zwischen Bodenbildern (Codex, gestaltung 16.16). Kartenansicht bleibt kantig.
+- **Nächster Schritt:** Dennis sieht sich die Bilder an und entscheidet über den PR.
+- **Verantwortlich:** Claude · **Branch/Commit:** siehe Block · **Tests:** siehe Block.
+
+### Verlauf K2
+| Datum | Änderung | Test |
+| --- | --- | --- |
+| 23.12.2026 | Probe auf Wunsch von Dennis („Probe bauen“), danach ausgebaut („Weiter ausbauen“) | Bilder vorher/nachher |
+
 ## Historie
 
 Inhalt von `versionsstand.md` bis 22.11.2026, **unverändert übernommen**:

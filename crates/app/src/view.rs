@@ -251,12 +251,15 @@ pub struct DrawResult {
 
 static ROTATION: AtomicU8 = AtomicU8::new(0);
 
-/// Probe (v0.29): weiches Gelände – Feldecken folgen den Nachbarn, statt
-/// jedes Feld als Klötzchen zu zeichnen. Nur echte Klippen bleiben steil.
-static SMOOTH: AtomicBool = AtomicBool::new(false);
+/// Weiches Gelände (v0.29): Feldecken folgen den Nachbarn, statt jedes Feld
+/// als Klötzchen zu zeichnen. Nur echte Klippen bleiben steil. Taste G
+/// schaltet zurück auf Klötzchen.
+static SMOOTH: AtomicBool = AtomicBool::new(true);
 
 /// Ab diesem Höhenunterschied (m) zwischen Nachbarn bleibt eine Wand stehen.
-const CLIFF_M: f32 = 6.0;
+/// Auf den Inseln liegen zwischen Nachbarfeldern im Mittel rund 12 m, bei
+/// einem Zehntel mehr als 40 m: Nur diese bleiben Klippen.
+const CLIFF_M: f32 = 40.0;
 
 pub fn set_smooth(on: bool) {
     SMOOTH.store(on, Ordering::Relaxed);
@@ -282,7 +285,8 @@ fn corner_offset(du: i32, dv: i32) -> (i32, i32) {
 fn corner_height(world: &World, x: u32, y: u32, du: i32, dv: i32) -> f32 {
     let i = world.idx(x, y);
     let own = world.tiles[i].elevation.max(0.0);
-    if !smooth() || world.tiles[i].is_ocean() {
+    // Wasser (Meer, Seen, Teiche) bleibt eben.
+    if !smooth() || nig_core::appearance::ground(world, i).is_water() {
         return own;
     }
     let (ox, oy) = corner_offset(du, dv);
@@ -305,6 +309,75 @@ fn corner_height(world: &World, x: u32, y: u32, du: i32, dv: i32) -> f32 {
 /// Die vier Eckhöhen eines Feldes in Bildreihenfolge oben, rechts, unten, links.
 fn corners(world: &World, x: u32, y: u32) -> [f32; 4] {
     [(0, 0), (1, 0), (1, 1), (0, 1)].map(|(du, dv)| corner_height(world, x, y, du, dv))
+}
+
+/// Höhe der Feldmitte (m): im weichen Gelände der Mittelwert der Ecken.
+fn surface_m(world: &World, i: usize) -> f32 {
+    if smooth() {
+        let (x, y) = world.xy(i);
+        corners(world, x, y).iter().sum::<f32>() / 4.0
+    } else {
+        world.tiles[i].elevation
+    }
+}
+
+/// Ein Feld im Bild: Mitte, Rautenecken (oben, rechts, unten, links) auf ihrer
+/// Höhe und die Höhe der beiden vorderen Wände je Kantenende (Bildpunkte).
+struct TileShape {
+    c: Pos2,
+    pts: [Pos2; 4],
+    heights: [f32; 4],
+    /// (rechte Wand oben-rechts/unten, linke Wand unten/links)
+    walls: [(f32, f32); 2],
+}
+
+fn tile_shape(world: &World, x: u32, y: u32, origin: Pos2, z: f32) -> TileShape {
+    let (w, h) = (world.width, world.height);
+    let (hw, hh) = (ISO_TILE_W * 0.5 * z, ISO_TILE_H * 0.5 * z);
+    let flat = origin + iso_center(x, y, w, h, z).to_vec2();
+    let ch = corners(world, x, y);
+    let lift = |k: usize| Vec2::new(0.0, iso_lift(ch[k], z));
+    let pts = [
+        Pos2::new(flat.x, flat.y - hh) - lift(0),
+        Pos2::new(flat.x + hw, flat.y) - lift(1),
+        Pos2::new(flat.x, flat.y + hh) - lift(2),
+        Pos2::new(flat.x - hw, flat.y) - lift(3),
+    ];
+    let c = flat - Vec2::new(0.0, iso_lift(ch.iter().sum::<f32>() / 4.0, z));
+    // Eckhöhen der vorderen Nachbarn an den gemeinsamen Kanten: die rechte
+    // Kante (rechts, unten) trifft beim Nachbarn u+1 auf (oben, links), die
+    // linke Kante (unten, links) beim Nachbarn v+1 auf (rechts, oben).
+    // Die Raute wird in Bildreihenfolge oben, rechts, unten, links abgelegt.
+    let neighbor = |du: i32, dv: i32, k: [(i32, i32); 2]| -> [f32; 2] {
+        let (dx, dy) = world_step(du, dv);
+        let (nx, ny) = (x as i32 + dx, y as i32 + dy);
+        if nx < 0 || ny < 0 || nx >= w as i32 || ny >= h as i32 {
+            return [0.0; 2];
+        }
+        k.map(|(a, b)| corner_height(world, nx as u32, ny as u32, a, b))
+    };
+    let r = neighbor(1, 0, [(0, 0), (0, 1)]);
+    let l = neighbor(0, 1, [(1, 0), (0, 0)]);
+    let drop = |mine: f32, theirs: f32| (iso_lift(mine, z) - iso_lift(theirs, z)).max(0.0);
+    TileShape {
+        c,
+        pts,
+        heights: ch,
+        walls: [
+            (drop(ch[1], r[0]), drop(ch[2], r[1])),
+            (drop(ch[2], l[0]), drop(ch[3], l[1])),
+        ],
+    }
+}
+
+/// Wie hoch der Boden an einem Punkt der Raute liegt (m), für Fußpunkte von
+/// Pflanzen, Tieren und Hütten: (u, v) je −1..1 wie `appearance::Sprite`.
+fn ground_at(heights: [f32; 4], u: f32, v: f32) -> f32 {
+    // p = 1 an der Kante oben–rechts, q = 1 an der Kante rechts–unten
+    let p = ((u - v + 1.0) * 0.5).clamp(0.0, 1.0);
+    let q = ((u + v + 1.0) * 0.5).clamp(0.0, 1.0);
+    let [n, e, s, w] = heights;
+    w * (1.0 - p) * (1.0 - q) + n * p * (1.0 - q) + e * p * q + s * (1.0 - p) * q
 }
 
 /// Blickrichtung für alle folgenden Zeichen- und Kamerarechnungen.
@@ -419,7 +492,7 @@ pub fn focus_pan(world: &World, i: usize, mode: ViewMode, zoom: f32) -> Vec2 {
     match mode {
         ViewMode::Iso => {
             let c = iso_center(x, y, world.width, world.height, zoom);
-            -(c.to_vec2() - Vec2::new(0.0, iso_lift(world.tiles[i].elevation, zoom)))
+            -(c.to_vec2() - Vec2::new(0.0, iso_lift(surface_m(world, i), zoom)))
         }
         ViewMode::Map => {
             let cell = MAP_CELL * zoom;
@@ -795,8 +868,6 @@ fn draw_iso_gfx(
         tex_quad(mesh, p, [white; 4], c);
     };
 
-    let (fx1, fy1) = world_step(1, 0);
-    let (fx2, fy2) = world_step(0, 1);
     for (x, y) in back_to_front(w, h) {
         {
             let i = world.idx(x, y);
@@ -812,19 +883,21 @@ fn draw_iso_gfx(
             let ground = ap::ground(world, i);
             let variant = (nig_core::rng::hash2(x as i32, y as i32, world.seed) % 4) as u32;
             // Rautenecken auf ihrer eigenen Höhe (im Klötzchen-Gelände alle gleich)
-            let flat = origin + iso_center(x, y, w, h, z).to_vec2();
-            let ch = corners(world, x, y);
-            let lift = |k: usize| Vec2::new(0.0, iso_lift(ch[k], z));
-            let n = Pos2::new(flat.x, flat.y - hh) - lift(0);
-            let east = Pos2::new(flat.x + hw, flat.y) - lift(1);
-            let south = Pos2::new(flat.x, flat.y + hh) - lift(2);
-            let west = Pos2::new(flat.x - hw, flat.y) - lift(3);
+            let shape = tile_shape(world, x, y, origin, z);
+            let ch = shape.heights;
+            let [n, east, south, west] = shape.pts;
             // Hänge im Licht: Licht kommt von rechts oben (gestaltung 3), Flächen,
             // die nach rechts abfallen, sind heller, nach links dunkler.
             let slope_light = if smooth() {
-                (1.0 + 0.05 * (ch[3] - ch[1]) + 0.03 * (ch[2] - ch[0])).clamp(0.7, 1.2)
+                (1.0 + 0.012 * (ch[3] - ch[1]) + 0.006 * (ch[2] - ch[0])).clamp(0.7, 1.2)
             } else {
                 1.0
+            };
+            // Fußpunkt im Hang: Höhe des Bodens an dieser Stelle der Raute
+            // gegenüber der Feldmitte (Bildpunkte nach oben)
+            let mid = ch.iter().sum::<f32>() / 4.0;
+            let slope = |u: f32, v: f32| {
+                Vec2::new(0.0, iso_lift(ground_at(ch, u, v), z) - iso_lift(mid, z))
             };
             // Bodenbild auf die (geneigte) Raute legen
             let surf = |mesh: &mut Mesh, e: &Entry, col: Color32| {
@@ -847,35 +920,9 @@ fn draw_iso_gfx(
                     col,
                 );
             };
-            // Eckhöhen der vorderen Nachbarn an den gemeinsamen Kanten
-            let neighbor = |dx: i32, dy: i32, k: [(i32, i32); 2]| -> [f32; 2] {
-                let (nx, ny) = (x as i32 + dx, y as i32 + dy);
-                if nx < 0 || ny < 0 || nx >= w as i32 || ny >= h as i32 {
-                    return [0.0; 2];
-                }
-                k.map(|(du, dv)| corner_height(world, nx as u32, ny as u32, du, dv))
-            };
-            // rechte Kante (rechts, unten) trifft beim Nachbarn u+1 auf (oben, links),
-            // linke Kante (unten, links) beim Nachbarn v+1 auf (rechts, oben)
-            let right_nb = neighbor(fx1, fy1, [(0, 0), (0, 1)]);
-            let left_nb = neighbor(fx2, fy2, [(1, 0), (0, 0)]);
-            let edge_drop =
-                |mine: f32, theirs: f32| (iso_lift(mine, z) - iso_lift(theirs, z)).max(0.0);
             let walls = [
-                (
-                    edge_drop(ch[1], right_nb[0]),
-                    edge_drop(ch[2], right_nb[1]),
-                    east,
-                    south,
-                    0.72,
-                ),
-                (
-                    edge_drop(ch[2], left_nb[1]),
-                    edge_drop(ch[3], left_nb[0]),
-                    south,
-                    west,
-                    0.56,
-                ),
+                (shape.walls[0].0, shape.walls[0].1, east, south, 0.72),
+                (shape.walls[1].0, shape.walls[1].1, south, west, 0.56),
             ];
 
             // Seitenwände, in Streifen von 32 Bildpunkten gekachelt; im weichen
@@ -1141,7 +1188,7 @@ fn draw_iso_gfx(
                         let Some(name) = name else {
                             continue;
                         };
-                        let foot = c + Vec2::new(p.u * hw, p.v * hh);
+                        let foot = c + Vec2::new(p.u * hw, p.v * hh) - slope(p.u, p.v);
                         // Weltmaß (4.2) – Dateiauflösung und Detailstufe
                         // wählt der Atlas.
                         let width = display_width(atlas, &name, plant_width(p.id));
@@ -1166,7 +1213,8 @@ fn draw_iso_gfx(
                         else {
                             continue;
                         };
-                        let mut foot = c + Vec2::new(a.pos.0 * hw, a.pos.1 * hh);
+                        let mut foot =
+                            c + Vec2::new(a.pos.0 * hw, a.pos.1 * hh) - slope(a.pos.0, a.pos.1);
                         if g.animate && a.prev_tile != a.tile {
                             let from = center_of(a.prev_tile as usize)
                                 + Vec2::new(a.pos.0 * hw, a.pos.1 * hh);
@@ -1352,7 +1400,7 @@ fn draw_iso_gfx(
                             }
                             Some(h) => (cs.hut_pos[h], format!("camp_hut_{}", h % 2), 16.0),
                         };
-                        let foot = c + Vec2::new(pos.0 * hw, pos.1 * hh);
+                        let foot = c + Vec2::new(pos.0 * hw, pos.1 * hh) - slope(pos.0, pos.1);
                         let width = display_width(atlas, &name, table);
                         match atlas.pick(&name, &name, width, scale) {
                             Some(pk) => tex_rect(&mut mesh, pk.rect(foot), &pk.entry, tint),
@@ -1375,7 +1423,7 @@ fn draw_iso_gfx(
                         let Some(name) = carcass_name(id, k) else {
                             continue;
                         };
-                        let foot = c + Vec2::new(u * hw, v * hh);
+                        let foot = c + Vec2::new(u * hw, v * hh) - slope(u, v);
                         let width = display_width(atlas, &name, animal_width(id));
                         if let Some(pk) = atlas.pick(&name, &name, width, scale) {
                             tex_rect(&mut mesh, pk.rect(foot), &pk.entry, lit);
@@ -1401,7 +1449,7 @@ fn draw_iso_gfx(
     if z <= 2.0 {
         for isl in named_islands(world) {
             let (x, y) = world.xy(isl.center as usize);
-            let e = world.tiles[isl.center as usize].elevation;
+            let e = surface_m(world, isl.center as usize);
             let p = origin + iso_center(x, y, w, h, z).to_vec2() - Vec2::new(0.0, iso_lift(e, z));
             island_label(painter, p, &isl.name);
         }
@@ -1416,7 +1464,7 @@ fn draw_iso_gfx(
                 .filter_map(|id| sim.people.camps.iter().find(|c| c.id == *id))
                 .map(|c| {
                     let (x, y) = world.xy(c.tile as usize);
-                    let e = world.tiles[c.tile as usize].elevation;
+                    let e = surface_m(world, c.tile as usize);
                     origin + iso_center(x, y, w, h, z).to_vec2() - Vec2::new(0.0, iso_lift(e, z))
                 })
                 .collect();
@@ -1807,7 +1855,7 @@ fn draw_person_markers(
     let mut mesh = marker.map(|(a, _)| Mesh::with_texture(a.texture.id()));
     for p in persons {
         let (x, y) = world.xy(p.tile as usize);
-        let e = world.tiles[p.tile as usize].elevation;
+        let e = surface_m(world, p.tile as usize);
         let c = origin + iso_center(x, y, w, h, z).to_vec2() - Vec2::new(0.0, iso_lift(e, z))
             + Vec2::new(p.pos.0, p.pos.1) * 4.0;
         if let (Some((_, me)), Some(mesh)) = (marker, mesh.as_mut()) {
@@ -1921,7 +1969,7 @@ pub fn draw(
         if right {
             rotate_camera(cam, &sim.world, 1);
         }
-        // Probe: G schaltet zwischen Klötzchen und weichem Gelände um
+        // G schaltet zwischen weichem Gelände und Klötzchen um
         if !typing && ui.input(|i| i.key_pressed(egui::Key::G)) {
             set_smooth(!smooth());
         }
@@ -1976,13 +2024,6 @@ pub fn draw(
         ViewMode::Iso => {
             let z = cam.zoom;
             let (hw, hh) = (ISO_TILE_W * 0.5 * z, ISO_TILE_H * 0.5 * z);
-            let height_of = |x: i32, y: i32| -> f32 {
-                if x < 0 || y < 0 || x >= w as i32 || y >= h as i32 {
-                    0.0
-                } else {
-                    world.tile(x as u32, y as u32).elevation
-                }
-            };
             if let Some(g) = gfx.filter(|_| layer == Layer::Nature) {
                 hovered = draw_iso_gfx(
                     &painter,
@@ -1999,14 +2040,11 @@ pub fn draw(
             } else {
                 mesh.reserve_vertices((w * h * 12) as usize);
                 // Von hinten nach vorne zeichnen (Maleralgorithmus)
-                let (fx1, fy1) = world_step(1, 0);
-                let (fx2, fy2) = world_step(0, 1);
                 for (x, y) in back_to_front(w, h) {
                     {
                         let i = world.idx(x, y);
-                        let e = world.tiles[i].elevation;
-                        let c = origin + iso_center(x, y, w, h, z).to_vec2()
-                            - Vec2::new(0.0, iso_lift(e, z));
+                        let shape = tile_shape(world, x, y, origin, z);
+                        let c = shape.c;
                         if c.x < rect.left() - hw * 2.0
                             || c.x > rect.right() + hw * 2.0
                             || c.y < rect.top() - 200.0
@@ -2015,30 +2053,19 @@ pub fn draw(
                             continue;
                         }
                         let col = night_tint(rabbit_tint(i, tile_color(world, i, layer)), light);
-                        let n = Pos2::new(c.x, c.y - hh);
-                        let east = Pos2::new(c.x + hw, c.y);
-                        let south = Pos2::new(c.x, c.y + hh);
-                        let west = Pos2::new(c.x - hw, c.y);
+                        let [n, east, south, west] = shape.pts;
                         // Seitenwände zu tieferen Nachbarn vorne
-                        let drop_r =
-                            iso_lift(e, z) - iso_lift(height_of(x as i32 + fx1, y as i32 + fy1), z);
-                        if drop_r > 0.0 {
-                            let d = Vec2::new(0.0, drop_r);
-                            quad(
-                                &mut mesh,
-                                [east, south, south + d, east + d],
-                                shade(col, 0.72),
-                            );
-                        }
-                        let drop_l =
-                            iso_lift(e, z) - iso_lift(height_of(x as i32 + fx2, y as i32 + fy2), z);
-                        if drop_l > 0.0 {
-                            let d = Vec2::new(0.0, drop_l);
-                            quad(
-                                &mut mesh,
-                                [south, west, west + d, south + d],
-                                shade(col, 0.56),
-                            );
+                        for ((da, db), a, b, f) in [
+                            (shape.walls[0], east, south, 0.72),
+                            (shape.walls[1], south, west, 0.56),
+                        ] {
+                            if da.max(db) > 0.5 {
+                                quad(
+                                    &mut mesh,
+                                    [a, b, b + Vec2::new(0.0, db), a + Vec2::new(0.0, da)],
+                                    shade(col, f),
+                                );
+                            }
                         }
                         quad(&mut mesh, [n, east, south, west], col);
 
@@ -2088,7 +2115,7 @@ pub fn draw(
 
                 for a in &animals {
                     let (x, y) = world.xy(a.tile as usize);
-                    let e = world.tiles[a.tile as usize].elevation;
+                    let e = surface_m(world, a.tile as usize);
                     let c = origin + iso_center(x, y, w, h, z).to_vec2()
                         - Vec2::new(0.0, iso_lift(e, z))
                         + Vec2::new(a.pos.0 * hw, a.pos.1 * hh);
@@ -2100,7 +2127,7 @@ pub fn draw(
                 }
                 for p in nig_core::appearance::person_sprites(&sim.people, world) {
                     let (x, y) = world.xy(p.tile as usize);
-                    let e = world.tiles[p.tile as usize].elevation;
+                    let e = surface_m(world, p.tile as usize);
                     let c = origin + iso_center(x, y, w, h, z).to_vec2()
                         - Vec2::new(0.0, iso_lift(e, z))
                         + Vec2::new(p.pos.0 * hw, p.pos.1 * hh);
@@ -2119,20 +2146,12 @@ pub fn draw(
 
             let outline = |i: usize, color: Color32| {
                 let (x, y) = world.xy(i);
-                let e = world.tiles[i].elevation;
-                let c =
-                    origin + iso_center(x, y, w, h, z).to_vec2() - Vec2::new(0.0, iso_lift(e, z));
-                let pts = vec![
-                    Pos2::new(c.x, c.y - hh),
-                    Pos2::new(c.x + hw, c.y),
-                    Pos2::new(c.x, c.y + hh),
-                    Pos2::new(c.x - hw, c.y),
-                ];
+                let pts = tile_shape(world, x, y, origin, z).pts.to_vec();
                 painter.add(Shape::closed_line(pts, Stroke::new(1.5, color)));
             };
             for s in &world.springs {
                 let i = world.idx(s.x, s.y);
-                let e = world.tiles[i].elevation;
+                let e = surface_m(world, i);
                 let c = origin + iso_center(s.x, s.y, w, h, z).to_vec2()
                     - Vec2::new(0.0, iso_lift(e, z));
                 let col = if s.dry {
@@ -2340,6 +2359,60 @@ mod tests {
     }
 
     /// Vier Vierteldrehungen führen zur Ausgangsansicht zurück.
+    #[test]
+    fn smooth_corners_meet_their_neighbors() {
+        let _guard = TURN.lock().unwrap();
+        let sim = nig_core::Simulation::with_size(7, 48, 48);
+        let world = &sim.world;
+        set_smooth(true);
+        for turn in 0..4 {
+            set_rotation(turn);
+            let (rx, ry) = world_step(1, 0);
+            for y in 1..47u32 {
+                for x in 1..47u32 {
+                    let (nx, ny) = ((x as i32 + rx) as u32, (y as i32 + ry) as u32);
+                    let mine = corners(world, x, y);
+                    let theirs = corners(world, nx, ny);
+                    // rechte Kante: meine Ecken rechts/unten = Nachbars oben/links,
+                    // wo die vier Felder am Gitterpunkt eben (keine Klippe, kein
+                    // Wasser) zusammenstoßen
+                    for (k, j, du, dv) in [(1, 0, 1, 0), (2, 3, 1, 1)] {
+                        let (ox, oy) = corner_offset(du, dv);
+                        let (gx, gy) = (x as i32 + ox, y as i32 + oy);
+                        let four: Vec<usize> =
+                            [(gx - 1, gy - 1), (gx, gy - 1), (gx - 1, gy), (gx, gy)]
+                                .iter()
+                                .map(|&(tx, ty)| world.idx(tx as u32, ty as u32))
+                                .collect();
+                        let hs: Vec<f32> = four
+                            .iter()
+                            .map(|&i| world.tiles[i].elevation.max(0.0))
+                            .collect();
+                        let span = hs.iter().cloned().fold(f32::MIN, f32::max)
+                            - hs.iter().cloned().fold(f32::MAX, f32::min);
+                        let water = four
+                            .iter()
+                            .any(|&i| nig_core::appearance::ground(world, i).is_water());
+                        if span <= CLIFF_M && !water {
+                            assert!((mine[k] - theirs[j]).abs() < 1e-3, "{x},{y} turn {turn}");
+                        }
+                    }
+                }
+            }
+        }
+        set_rotation(0);
+    }
+
+    #[test]
+    fn ground_at_hits_the_corners() {
+        let h = [1.0, 2.0, 3.0, 4.0];
+        assert_eq!(ground_at(h, 0.0, -1.0), 1.0);
+        assert_eq!(ground_at(h, 1.0, 0.0), 2.0);
+        assert_eq!(ground_at(h, 0.0, 1.0), 3.0);
+        assert_eq!(ground_at(h, -1.0, 0.0), 4.0);
+        assert_eq!(ground_at(h, 0.0, 0.0), 2.5);
+    }
+
     #[test]
     fn four_turns_return_home() {
         let _guard = TURN.lock().unwrap();

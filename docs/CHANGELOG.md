@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.29.0 – Weiches Gelände
+
+**Neu**
+- **Hänge statt Klötzchen:** Jedes Feld nimmt an seinen Ecken die Höhe der Nachbarn an. Die vielen kleinen Stufen werden zu sanften Hängen, und die Inseln wirken wie eine zusammenhängende Landschaft.
+- **Klippen bleiben:** Wo es zwischen zwei Feldern mehr als 40 m hinuntergeht, steht weiter eine Felswand, etwa an Steilküsten und Berggipfeln. Seen, Teiche und das Meer bleiben eben.
+- **Licht auf den Hängen:** Hänge, die zur Lichtseite zeigen, sind etwas heller, die abgewandten etwas dunkler. So erkennt man Hügel und Mulden auch aus der Ferne.
+- Bäume, Hütten, Tiere und Menschen stehen auf dem Hang an ihrer Stelle und nicht mehr auf einer gedachten Stufe. Auswahlrahmen und Farbebenen (Höhe, Feuchte …) folgen dem Hang ebenfalls.
+- **Taste G** schaltet zurück auf die Klötzchen-Ansicht, etwa zum Vergleichen. Startoption `--kantig` für Prüfläufe.
+- Die Simulation ändert sich nicht: Höhen, Wasser und Bewohner rechnen weiter mit ganzen Feldern.
+
 ## 0.28.0 – Die Kamera dreht sich
 
 **Neu**
