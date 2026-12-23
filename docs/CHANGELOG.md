@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.27.1 – Gärten je Nutzpflanze (Codex)
+
+**Neu**
+- Gärten zeigen ihre Pflanze: Knollen mit dunklem Laub und weißen Blüten, Wildgetreide in Reihen, Hülsenfrüchte hellgrün und buschig. Je vier Varianten für Keimen, Wachsen und Reifen (Codex, PR #40). Winter und Stoppeln bleiben für alle gleich.
+- Entwürfe für Bäume und Mischwald (PR #41, #43) und das langfristige Ziel einer Weltkarte mit Klimazonen (PR #42) liegen im Projekt. Im Spiel ändert sich dadurch nichts.
+
 ## 0.27.0 – Tausch zwischen den Inseln
 
 **Neu**
