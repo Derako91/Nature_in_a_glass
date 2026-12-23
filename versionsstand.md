@@ -581,8 +581,8 @@ tests:
 id: K1
 titel: "Isometrische Ansicht mit Q/E in Vierteldrehungen drehen (v0.28.0)"
 agent: claude
-zustand: uebergabe
-naechster: dennis
+zustand: erledigt
+naechster: keiner
 haengt_ab_von: []
 branch: claude/vibrant-meitner-8r0hoc
 commit: 208b7a2671aa2e5aad6681827de6cce16547b466
@@ -600,19 +600,20 @@ tests:
     ergebnis: "vier Blickrichtungen, Wände und Ufer richtig, gewähltes Feld bleibt in der Mitte"
     erfolgreich: true
 frage: null
-aktualisiert: 2026-12-23T00:40Z
+aktualisiert: 2026-12-23T12:00Z
 ```
 
 - **Problem:** Hänge und Wälder verdeckten Gärten und Lager. Wunsch von Dennis am 22.12.2026: „scroll und dreh mechanik für die Kamera“.
 - **Funktioniert:** Q/E drehen in Vierteldrehungen um die Bildmitte. Zeichenreihenfolge, Wände, Wasserfälle und Bachrichtungen folgen der Blickrichtung. Die Kartenansicht bleibt ungedreht. Startoption `--drehen`. Verschieben (Ziehen) gab es schon.
 - **Offen:** Bäume vor dem gewählten Feld durchsichtig machen (Idee). Gerichtete Bilder (Boot, Licht) bei Bedarf je Blickrichtung (gestaltung 16.15).
-- **Nächster Schritt:** Dennis prüft und übernimmt den PR; danach baut die Release-Pipeline v0.28.0.
+- **Nächster Schritt:** – (abgeschlossen; weiches Gelände folgt als K2)
 - **Verantwortlich:** Claude → Dennis · **Branch/Commit:** siehe Block · **Tests:** siehe Block.
 
 ### Verlauf K1
 | Datum | Änderung | Test |
 | --- | --- | --- |
 | 23.12.2026 | Drehbare Kamera gebaut (Claude), Commit `208b7a2`, Übergabe an Dennis | Workspace-Tests grün, Bilder in 4 Richtungen |
+| 23.12.2026 | Angenommen durch Merge PR #44 (`3045e46`), Dennis | – (Merge ist Annahme, kein Test) |
 
 ## Historie
 
