@@ -8,6 +8,8 @@ use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 
 use crate::atlas::{Atlas, Entry};
 
+mod relief;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ViewMode {
     Iso,
@@ -256,11 +258,6 @@ static ROTATION: AtomicU8 = AtomicU8::new(0);
 /// schaltet zurück auf Klötzchen.
 static SMOOTH: AtomicBool = AtomicBool::new(true);
 
-/// Ab diesem Höhenunterschied (m) zwischen Nachbarn bleibt eine Wand stehen.
-/// Auf den Inseln liegen zwischen Nachbarfeldern im Mittel rund 12 m, bei
-/// einem Zehntel mehr als 40 m: Nur diese bleiben Klippen.
-const CLIFF_M: f32 = 40.0;
-
 pub fn set_smooth(on: bool) {
     SMOOTH.store(on, Ordering::Relaxed);
 }
@@ -280,35 +277,28 @@ fn corner_offset(du: i32, dv: i32) -> (i32, i32) {
     }
 }
 
-/// Höhe (m, nicht unter null) einer Feldecke: im weichen Gelände der Mittelwert
-/// der Felder am Gitterpunkt, die nicht durch eine Klippe getrennt sind.
+/// Gitterpunkt der Karte zur Bildecke (du, dv) des Feldes (x, y).
+fn grid_point(x: u32, y: u32, du: i32, dv: i32) -> (i32, i32) {
+    let (ox, oy) = corner_offset(du, dv);
+    (x as i32 + ox, y as i32 + oy)
+}
+
+/// Bildecken einer Raute in Reihenfolge oben, rechts, unten, links.
+const DIAMOND: [(i32, i32); 4] = [(0, 0), (1, 0), (1, 1), (0, 1)];
+
+/// Höhe (m, nicht unter null) einer Feldecke; im Klötzchen-Gelände die Feldhöhe.
 fn corner_height(world: &World, x: u32, y: u32, du: i32, dv: i32) -> f32 {
     let i = world.idx(x, y);
-    let own = world.tiles[i].elevation.max(0.0);
-    // Wasser (Meer, Seen, Teiche) bleibt eben.
-    if !smooth() || nig_core::appearance::ground(world, i).is_water() {
-        return own;
+    if !smooth() {
+        return world.tiles[i].elevation.max(0.0);
     }
-    let (ox, oy) = corner_offset(du, dv);
-    let (gx, gy) = (x as i32 + ox, y as i32 + oy);
-    let (mut sum, mut n) = (0.0, 0.0);
-    for (tx, ty) in [(gx - 1, gy - 1), (gx, gy - 1), (gx - 1, gy), (gx, gy)] {
-        let e = if tx < 0 || ty < 0 || tx >= world.width as i32 || ty >= world.height as i32 {
-            0.0
-        } else {
-            world.tile(tx as u32, ty as u32).elevation.max(0.0)
-        };
-        if (e - own).abs() <= CLIFF_M {
-            sum += e;
-            n += 1.0;
-        }
-    }
-    sum / n
+    let (gx, gy) = grid_point(x, y, du, dv);
+    relief::with(world, |r| r.corner(i, gx, gy).height)
 }
 
 /// Die vier Eckhöhen eines Feldes in Bildreihenfolge oben, rechts, unten, links.
 fn corners(world: &World, x: u32, y: u32) -> [f32; 4] {
-    [(0, 0), (1, 0), (1, 1), (0, 1)].map(|(du, dv)| corner_height(world, x, y, du, dv))
+    DIAMOND.map(|(du, dv)| corner_height(world, x, y, du, dv))
 }
 
 /// Höhe der Feldmitte (m): im weichen Gelände der Mittelwert der Ecken.
@@ -319,6 +309,61 @@ fn surface_m(world: &World, i: usize) -> f32 {
     } else {
         world.tiles[i].elevation
     }
+}
+
+/// Helligkeit eines Hangs aus seinen Eckhöhen: Licht kommt von rechts oben
+/// (gestaltung 3); Flächen, die nach rechts abfallen, sind heller.
+fn slope_light(ch: [f32; 4]) -> f32 {
+    (1.0 + 0.025 * (ch[3] - ch[1]) + 0.012 * (ch[2] - ch[0])).clamp(0.65, 1.25)
+}
+
+/// Was der Boden an den vier Ecken einer Raute zeigt: Helligkeit, Anteile der
+/// Bodenarten und Deckkraft der Überlagerungen – gemittelt über die Felder,
+/// die sich die Ecke teilen. So gehen Nachbarfelder ohne Kante ineinander über.
+struct Blend {
+    light: [f32; 4],
+    ground: [[f32; 4]; relief::GROUNDS.len()],
+    overlay: [[f32; 4]; relief::OVERLAYS.len()],
+}
+
+fn blend(world: &World, x: u32, y: u32, tile_light: &[f32]) -> Blend {
+    let i = world.idx(x, y);
+    relief::with(world, |r| {
+        let mut b = Blend {
+            light: [1.0; 4],
+            ground: [[0.0; 4]; relief::GROUNDS.len()],
+            overlay: [[0.0; 4]; relief::OVERLAYS.len()],
+        };
+        for (k, (du, dv)) in DIAMOND.into_iter().enumerate() {
+            let (gx, gy) = grid_point(x, y, du, dv);
+            let c = r.corner(i, gx, gy);
+            let m: Vec<usize> = c.members.iter().flatten().copied().collect();
+            let n = m.len() as f32;
+            b.light[k] = m.iter().map(|&j| tile_light[j]).sum::<f32>() / n;
+            for &j in &m {
+                if let Some(g) = relief::GROUNDS.iter().position(|g| *g == r.ground[j]) {
+                    b.ground[g][k] += 1.0 / n;
+                }
+                for (o, a) in r.overlay[j].iter().enumerate() {
+                    b.overlay[o][k] += a / n;
+                }
+            }
+        }
+        b
+    })
+}
+
+/// Helligkeit je Feld für das Hanglicht (im Klötzchen-Gelände überall 1).
+fn tile_lights(world: &World) -> Vec<f32> {
+    if !smooth() {
+        return vec![1.0; world.tiles.len()];
+    }
+    (0..world.tiles.len())
+        .map(|i| {
+            let (x, y) = world.xy(i);
+            slope_light(corners(world, x, y))
+        })
+        .collect()
 }
 
 /// Ein Feld im Bild: Mitte, Rautenecken (oben, rechts, unten, links) auf ihrer
@@ -684,6 +729,29 @@ fn tex_quad(mesh: &mut Mesh, p: [Pos2; 4], uv: [Pos2; 4], c: Color32) {
     mesh.add_triangle(i, i + 2, i + 3);
 }
 
+/// Wie `tex_quad`, aber mit eigener Farbe je Ecke (weiche Übergänge).
+fn tex_quad_c(mesh: &mut Mesh, p: [Pos2; 4], uv: [Pos2; 4], c: [Color32; 4]) {
+    let i = mesh.vertices.len() as u32;
+    for k in 0..4 {
+        mesh.vertices.push(egui::epaint::Vertex {
+            pos: p[k],
+            uv: uv[k],
+            color: c[k],
+        });
+    }
+    mesh.add_triangle(i, i + 1, i + 2);
+    mesh.add_triangle(i, i + 2, i + 3);
+}
+
+/// Deckende Farbe heller oder dunkler machen.
+fn brighten(c: Color32, f: f32) -> Color32 {
+    if f == 1.0 {
+        return c;
+    }
+    let k = |v: u8| (v as f32 * f).clamp(0.0, 255.0) as u8;
+    Color32::from_rgba_premultiplied(k(c.r()), k(c.g()), k(c.b()), c.a())
+}
+
 fn tex_rect(mesh: &mut Mesh, r: Rect, e: &Entry, c: Color32) {
     tex_quad(
         mesh,
@@ -868,6 +936,7 @@ fn draw_iso_gfx(
         tex_quad(mesh, p, [white; 4], c);
     };
 
+    let tile_light = tile_lights(world);
     for (x, y) in back_to_front(w, h) {
         {
             let i = world.idx(x, y);
@@ -886,29 +955,23 @@ fn draw_iso_gfx(
             let shape = tile_shape(world, x, y, origin, z);
             let ch = shape.heights;
             let [n, east, south, west] = shape.pts;
-            // Hänge im Licht: Licht kommt von rechts oben (gestaltung 3), Flächen,
-            // die nach rechts abfallen, sind heller, nach links dunkler.
-            let slope_light = if smooth() {
-                (1.0 + 0.012 * (ch[3] - ch[1]) + 0.006 * (ch[2] - ch[0])).clamp(0.7, 1.2)
-            } else {
-                1.0
-            };
             // Fußpunkt im Hang: Höhe des Bodens an dieser Stelle der Raute
             // gegenüber der Feldmitte (Bildpunkte nach oben)
             let mid = ch.iter().sum::<f32>() / 4.0;
             let slope = |u: f32, v: f32| {
                 Vec2::new(0.0, iso_lift(ground_at(ch, u, v), z) - iso_lift(mid, z))
             };
-            // Bodenbild auf die (geneigte) Raute legen
-            let surf = |mesh: &mut Mesh, e: &Entry, col: Color32| {
-                let col = if slope_light == 1.0 {
-                    col
-                } else {
-                    let k = |v: u8| ((v as f32) * slope_light).min(255.0) as u8;
-                    Color32::from_rgba_premultiplied(k(col.r()), k(col.g()), k(col.b()), col.a())
-                };
-                let r = e.uv;
-                tex_quad(
+            // Licht und Böden je Ecke (weiches Gelände), sonst einheitlich
+            let mix = smooth().then(|| blend(world, x, y, &tile_light));
+            let corner_light = mix.as_ref().map_or([1.0; 4], |m| m.light);
+            // Bodenbild auf die (geneigte) Raute legen, Deckkraft je Ecke
+            let surf_a = |mesh: &mut Mesh, e: &Entry, col: Color32, alpha: [f32; 4]| {
+                // Bildrand nicht abtasten: dort liegen durchsichtige Ecken der
+                // Rautenbilder, die sonst als gepunktete Fugen durchscheinen
+                let r = e.uv.shrink2(e.uv.size() * 0.012);
+                let cols: [Color32; 4] =
+                    std::array::from_fn(|k| with_alpha(brighten(col, corner_light[k]), alpha[k]));
+                tex_quad_c(
                     mesh,
                     [n, east, south, west],
                     [
@@ -917,8 +980,22 @@ fn draw_iso_gfx(
                         Pos2::new(r.center().x, r.bottom()),
                         Pos2::new(r.left(), r.center().y),
                     ],
-                    col,
+                    cols,
                 );
+            };
+            let surf = |mesh: &mut Mesh, e: &Entry, col: Color32| {
+                // `col` kann schon durchsichtig sein (vormultipliziert)
+                let a = col.a() as f32 / 255.0;
+                let opaque = if a > 0.0 {
+                    Color32::from_rgb(
+                        (col.r() as f32 / a).min(255.0) as u8,
+                        (col.g() as f32 / a).min(255.0) as u8,
+                        (col.b() as f32 / a).min(255.0) as u8,
+                    )
+                } else {
+                    col
+                };
+                surf_a(mesh, e, opaque, [a; 4]);
             };
             let walls = [
                 (shape.walls[0].0, shape.walls[0].1, east, south, 0.72),
@@ -1015,9 +1092,31 @@ fn draw_iso_gfx(
                     night_tint(tile_color(world, i, Layer::Nature), light),
                 ),
             }
-            for o in ap::overlays(t) {
-                if let Some(oe) = atlas.tile(o.id, variant) {
-                    surf(&mut mesh, oe, with_alpha(lit, o.alpha));
+            if let Some(m) = &mix {
+                // Andere Böden der Nachbarn laufen über die Ecken herein
+                for (g, other) in relief::GROUNDS.iter().enumerate() {
+                    let a = m.ground[g];
+                    if *other == ground || a.iter().all(|&v| v < 0.02) {
+                        continue;
+                    }
+                    if let Some(ge) = atlas.tile(other.asset_id(), variant) {
+                        surf_a(&mut mesh, ge, lit, a);
+                    }
+                }
+                for (o, id) in relief::OVERLAYS.iter().enumerate() {
+                    let a = m.overlay[o];
+                    if a.iter().all(|&v| v < 0.03) {
+                        continue;
+                    }
+                    if let Some(oe) = atlas.tile(id, variant) {
+                        surf_a(&mut mesh, oe, lit, a);
+                    }
+                }
+            } else {
+                for o in ap::overlays(t) {
+                    if let Some(oe) = atlas.tile(o.id, variant) {
+                        surf(&mut mesh, oe, with_alpha(lit, o.alpha));
+                    }
                 }
             }
             if let Some((stage, crop)) = garden_at[i] {
@@ -1958,6 +2057,9 @@ pub fn draw(
 
     // Blickrichtung: Q/E drehen die isometrische Ansicht um eine Vierteldrehung
     set_rotation(cam.rotation);
+    if smooth() {
+        relief::refresh(&sim.world);
+    }
     if mode == ViewMode::Iso {
         let typing = ui.ctx().memory(|m| m.focused().is_some());
         let (left, right) =
@@ -2365,42 +2467,63 @@ mod tests {
         let sim = nig_core::Simulation::with_size(7, 48, 48);
         let world = &sim.world;
         set_smooth(true);
+        relief::refresh(world);
         for turn in 0..4 {
             set_rotation(turn);
             let (rx, ry) = world_step(1, 0);
             for y in 1..47u32 {
                 for x in 1..47u32 {
                     let (nx, ny) = ((x as i32 + rx) as u32, (y as i32 + ry) as u32);
+                    let (a, b) = (world.idx(x, y), world.idx(nx, ny));
+                    let water = |i: usize| relief::with(world, |r| r.ground[i].is_water());
+                    let cliff = relief::with(world, |r| r.cliff(a, b));
+                    if cliff || water(a) || water(b) {
+                        continue;
+                    }
+                    // rechte Kante: meine Ecken rechts/unten = Nachbars oben/links
                     let mine = corners(world, x, y);
                     let theirs = corners(world, nx, ny);
-                    // rechte Kante: meine Ecken rechts/unten = Nachbars oben/links,
-                    // wo die vier Felder am Gitterpunkt eben (keine Klippe, kein
-                    // Wasser) zusammenstoßen
-                    for (k, j, du, dv) in [(1, 0, 1, 0), (2, 3, 1, 1)] {
-                        let (ox, oy) = corner_offset(du, dv);
-                        let (gx, gy) = (x as i32 + ox, y as i32 + oy);
-                        let four: Vec<usize> =
-                            [(gx - 1, gy - 1), (gx, gy - 1), (gx - 1, gy), (gx, gy)]
-                                .iter()
-                                .map(|&(tx, ty)| world.idx(tx as u32, ty as u32))
-                                .collect();
-                        let hs: Vec<f32> = four
-                            .iter()
-                            .map(|&i| world.tiles[i].elevation.max(0.0))
-                            .collect();
-                        let span = hs.iter().cloned().fold(f32::MIN, f32::max)
-                            - hs.iter().cloned().fold(f32::MAX, f32::min);
-                        let water = four
-                            .iter()
-                            .any(|&i| nig_core::appearance::ground(world, i).is_water());
-                        if span <= CLIFF_M && !water {
-                            assert!((mine[k] - theirs[j]).abs() < 1e-3, "{x},{y} turn {turn}");
-                        }
-                    }
+                    assert!((mine[1] - theirs[0]).abs() < 1e-3, "{x},{y} turn {turn}");
+                    assert!((mine[2] - theirs[3]).abs() < 1e-3, "{x},{y} turn {turn}");
                 }
             }
         }
         set_rotation(0);
+    }
+
+    #[test]
+    fn beaches_reach_the_sea_and_soil_never_walls() {
+        let sim =
+            nig_core::Simulation::with_shape(2024, 96, 96, nig_core::world::Shape::Archipelago);
+        let r = relief::Relief::build(&sim.world);
+        let w = &sim.world;
+        let mut beach = 0;
+        for i in 0..w.tiles.len() {
+            let (x, y) = w.xy(i);
+            for j in w.neighbors(i) {
+                let (ti, tj) = (&w.tiles[i], &w.tiles[j]);
+                // Erde gegen Erde: nie eine Wand
+                if !ti.is_ocean()
+                    && !tj.is_ocean()
+                    && w.terrain(i) != Terrain::Mountain
+                    && w.terrain(j) != Terrain::Mountain
+                {
+                    assert!(!r.cliff(i, j));
+                }
+                // flaches Land am Meer: Ecke auf Meereshöhe
+                if !ti.is_ocean() && tj.is_ocean() && ti.elevation < 8.0 {
+                    let (jx, jy) = w.xy(j);
+                    if jx.abs_diff(x) > 1 || jy.abs_diff(y) > 1 {
+                        continue;
+                    }
+                    let gx = x.max(jx) as i32;
+                    let gy = y.max(jy) as i32;
+                    assert_eq!(r.corner(i, gx, gy).height, 0.0);
+                    beach += 1;
+                }
+            }
+        }
+        assert!(beach > 0);
     }
 
     #[test]

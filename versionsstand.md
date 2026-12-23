@@ -619,10 +619,10 @@ aktualisiert: 2026-12-23T12:00Z
 
 ```yaml devhub-paket
 id: K2
-titel: "Isometrische Ansicht mit Hängen statt Klötzchen, Klippen bleiben (v0.29.0)"
+titel: "Weiches Gelände: Hänge, Strände, weiche Übergänge, Klippen nur an Fels und Steilküste (v0.29.0)"
 agent: claude
-zustand: uebergabe
-naechster: dennis
+zustand: in_arbeit
+naechster: claude
 haengt_ab_von: [K1]
 branch: claude/vibrant-meitner-8r0hoc
 commit: dde3a1175c887bf002f8110f152eaa6cce9e290d
@@ -632,20 +632,20 @@ tests:
   - befehl: "cargo fmt --all --check; cargo clippy --release --all-targets -- -D warnings; cargo test --release --workspace"
     datum: 2026-12-23
     umgebung: Cloud-Container (Linux)
-    ergebnis: "alles grün, neu smooth_corners_meet_their_neighbors und ground_at_hits_the_corners; Simulation unverändert"
+    ergebnis: "alles grün, neu smooth_corners_meet_their_neighbors, beaches_reach_the_sea_and_soil_never_walls, ground_at_hits_the_corners; Simulation unverändert"
     erfolgreich: true
   - befehl: "nature-in-a-glass --seed 2024 --groesse inselwelt --years 10 --menschen --bei 95,21 --danach 40 --select 67,43 --zoom 8|3 [--kantig] [--drehen 2] [--layer hoehe]"
     datum: 2026-12-23
     umgebung: Cloud-Container (xvfb)
-    ergebnis: "Hänge geschlossen ohne Lücken, Klippen und Wasser richtig, Hütten und Bäume auf dem Hang, Farbebenen folgen"
+    ergebnis: "Hänge geschlossen ohne Lücken und Fugen, Strände flach ins Meer, Felswand nur am Gipfel, Böden und Licht fließend, Hütten und Bäume auf dem Hang"
     erfolgreich: true
 frage: null
 aktualisiert: 2026-12-23T13:30Z
 ```
 
 - **Problem:** Die Insel bestand aus Klötzchen; Dennis wünscht am 23.12.2026 weichere Formen, „wirklich wie 3D-Welt langsam“, ruhig beim Drehen und Zoomen.
-- **Funktioniert:** Eckhöhen aus dem Mittel der Nachbarn, Wände nur an Klippen über 40 m, Licht auf Hängen, Fußpunkte auf dem Hang, Auswahlrahmen und Farbebenen folgen. Taste G / `--kantig` für die alte Ansicht. Nur Darstellung, Kern unverändert.
-- **Offen:** Weiche Küstenlinie, Übergänge zwischen Bodenbildern (Codex, gestaltung 16.16). Kartenansicht bleibt kantig.
+- **Funktioniert:** Geglättetes Relief (`crates/app/src/view/relief.rs`), Eckhöhen je Gitterpunkt, Strände auf Meereshöhe, Wände nur im Gebirge (>15 m) und an Steilküsten (>8 m), Böden, Überlagerungen und Licht je Ecke verblendet, Fußpunkte auf dem Hang. Taste G / `--kantig` für die alte Ansicht. Nur Darstellung, Kern unverändert. Zweite Runde auf Wunsch von Dennis: „bessere Übergänge, sanfteres Gefälle, Strand, Klippen wo wirklich Klippen sind“.
+- **Offen:** Kartenansicht und Farbebenen ohne Verblendung (nur Hänge). Hirsche: natürlichere Bewegung folgt als eigenes Paket.
 - **Nächster Schritt:** Dennis sieht sich die Bilder an und entscheidet über den PR.
 - **Verantwortlich:** Claude → Dennis · **Branch/Commit:** siehe Block · **Tests:** siehe Block.
 

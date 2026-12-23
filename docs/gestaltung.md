@@ -831,9 +831,10 @@ visuelle Abnahme durch Claude offen.
 
 ### 16.16 Weiches Gelände: Hinweis für die Gestaltung (v0.29.0, Claude)
 
-- **Was:** Die Bodenraute ist nicht mehr waagrecht. Jede ihrer vier Ecken liegt auf eigener Höhe (Mittel der Nachbarfelder), die Raute wird also schräg verzerrt. Wände (`*_wall`) erscheinen nur noch an echten Klippen (mehr als 40 m Höhenunterschied), dort auch keilförmig. Wasserflächen bleiben eben.
-- **Licht:** Der Beobachter hellt Hänge zur Lichtseite (rechts oben) leicht auf und dunkelt abgewandte ab, höchstens ±20–30 %. Bodenbilder brauchen deshalb keine eigene Hangschattierung.
-- **Worauf Codex achten kann:** Weil Nachbarfelder jetzt nahtlos ineinander übergehen, fallen harte Ränder zwischen verschiedenen Bodenbildern (Gras neben Wald neben Strand) stärker auf als die Stufen. Die vorbereiteten Übergänge (`assets/nature/transitions/`) wären der nächste sichtbare Gewinn. Ein Vorschlag für die Schnittstelle folgt, sobald Codex Bedarf meldet.
+- **Was:** Die Bodenraute ist nicht mehr waagrecht. Jede ihrer vier Ecken liegt auf eigener Höhe (geglättetes Relief), die Raute wird also schräg verzerrt. Wände (`*_wall`) erscheinen nur noch an echten Klippen: im Gebirge (Sprung über 15 m) und an Steilküsten (Land über 8 m direkt am Meer). Wasserflächen bleiben eben; flaches Land läuft auf Meereshöhe als Strand hinein.
+- **Übergänge macht der Beobachter selbst:** Jede Ecke trägt die Anteile der Bodenarten (`ground_*`, `water_*`) und die Deckkraft der Überlagerungen (`ground_grass_*`, `ground_shrub_floor`, `ground_forest_floor`, `ground_burnt`, `ground_silt`) der Felder, die sich die Ecke teilen. Die Bilder werden mit diesen Anteilen übereinander gelegt, Übergänge entstehen also ohne eigene Übergangsbilder. Codex' Entwürfe in `assets/nature/transitions/` werden dafür nicht gebraucht.
+- **Licht:** Der Beobachter hellt Hänge zur Lichtseite (rechts oben) auf und dunkelt abgewandte ab, je Ecke und fließend, höchstens etwa ±30 %. Bodenbilder brauchen deshalb keine eigene Hangschattierung.
+- **Worauf Codex achten kann:** Bodenbilder sollten bis an den Rautenrand gefüllt und nahtlos kachelbar sein. Der Rand wird nicht mehr abgetastet (1 % Abstand), harte Ränder und Rahmen in den Bildern fallen aber jetzt stärker auf. Wirkt eine Mischung unschön (z. B. Sand mit Waldboden), bitte melden: Die Anteile lassen sich je Bodenart gewichten.
 - **Prüfen:** Taste G oder `--kantig` zum Vergleich mit den Klötzchen.
 
 ### 16.15 Drehbare Ansicht: Hinweis für die Gestaltung (v0.28.0, Claude)

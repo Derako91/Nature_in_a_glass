@@ -3,10 +3,12 @@
 ## 0.29.0 – Weiches Gelände
 
 **Neu**
-- **Hänge statt Klötzchen:** Jedes Feld nimmt an seinen Ecken die Höhe der Nachbarn an. Die vielen kleinen Stufen werden zu sanften Hängen, und die Inseln wirken wie eine zusammenhängende Landschaft.
-- **Klippen bleiben:** Wo es zwischen zwei Feldern mehr als 40 m hinuntergeht, steht weiter eine Felswand, etwa an Steilküsten und Berggipfeln. Seen, Teiche und das Meer bleiben eben.
-- **Licht auf den Hängen:** Hänge, die zur Lichtseite zeigen, sind etwas heller, die abgewandten etwas dunkler. So erkennt man Hügel und Mulden auch aus der Ferne.
-- Bäume, Hütten, Tiere und Menschen stehen auf dem Hang an ihrer Stelle und nicht mehr auf einer gedachten Stufe. Auswahlrahmen und Farbebenen (Höhe, Feuchte …) folgen dem Hang ebenfalls.
+- **Hänge statt Klötzchen:** Das Gelände wird geglättet, und jedes Feld nimmt an seinen Ecken die Höhe der Nachbarn an. Aus den vielen Stufen werden sanfte Hänge, und die Inseln wirken wie eine zusammenhängende Landschaft.
+- **Strände:** Flaches Land läuft auf Meereshöhe ins Wasser, der Sand geht weich in Flachwasser und tiefes Meer über. Seen und Teiche haben ebenso flache Ufer.
+- **Klippen nur, wo wirklich welche sind:** Felswände stehen nur noch im Gebirge (mehr als 15 m Sprung) und an Steilküsten, wo Land höher als 8 m direkt ans Meer stößt. Erde bildet immer Hänge.
+- **Weiche Übergänge:** Erde, Sand, Fels, Gras, Waldboden und Brandflächen gehen über die Feldecken fließend ineinander über, ohne Schachbrettkanten. Die feinen gepunkteten Fugen zwischen den Feldern sind weg.
+- **Licht auf den Hängen:** Hänge zur Lichtseite sind heller, abgewandte dunkler, ebenfalls fließend. So erkennt man Hügel und Mulden auch aus der Ferne.
+- Bäume, Hütten, Tiere und Menschen stehen auf dem Hang an ihrer Stelle. Auswahlrahmen und Farbebenen (Höhe, Feuchte …) folgen dem Hang.
 - **Taste G** schaltet zurück auf die Klötzchen-Ansicht, etwa zum Vergleichen. Startoption `--kantig` für Prüfläufe.
 - Die Simulation ändert sich nicht: Höhen, Wasser und Bewohner rechnen weiter mit ganzen Feldern.
 
