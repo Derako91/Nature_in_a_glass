@@ -621,11 +621,11 @@ aktualisiert: 2026-12-23T12:00Z
 id: K2
 titel: "Weiches Gelände (Hänge, Strände, Übergänge, Klippen nur an Fels und Steilküste) und natürlichere Tierbewegung (v0.29.0)"
 agent: claude
-zustand: in_arbeit
-naechster: claude
+zustand: uebergabe
+naechster: dennis
 haengt_ab_von: [K1]
 branch: claude/vibrant-meitner-8r0hoc
-commit: dde3a1175c887bf002f8110f152eaa6cce9e290d
+commit: 1bbd0572d8bae5c93db362b4dc3ddd43bc2c3ee4
 revier: [Cargo.toml, Cargo.lock, CLAUDE.md, crates/app/src/view.rs, crates/app/src/view/relief.rs, crates/app/src/main.rs, crates/core/src/appearance.rs, docs/CHANGELOG.md, docs/gestaltung.md, versionsstand.md]
 pruefstufe: getestet
 tests:
@@ -640,7 +640,7 @@ tests:
     ergebnis: "Hänge geschlossen ohne Lücken und Fugen, Strände flach ins Meer, Felswand nur am Gipfel, Böden und Licht fließend, Hütten und Bäume auf dem Hang"
     erfolgreich: true
 frage: null
-aktualisiert: 2026-12-23T13:30Z
+aktualisiert: 2026-12-23T19:10Z
 ```
 
 - **Problem:** Die Insel bestand aus Klötzchen; Dennis wünscht am 23.12.2026 weichere Formen, „wirklich wie 3D-Welt langsam“, ruhig beim Drehen und Zoomen.
@@ -655,6 +655,7 @@ aktualisiert: 2026-12-23T13:30Z
 | --- | --- | --- |
 | 23.12.2026 | Probe auf Wunsch von Dennis („Probe bauen“), danach ausgebaut („Weiter ausbauen“) | Bilder vorher/nachher |
 | 23.12.2026 | Weiches Gelände gebaut (Claude), Commit `dde3a11`, Übergabe an Dennis | Workspace-Tests grün, Bilder Zoom 3/8, gedreht, Farbebene |
+| 23.12.2026 | Zweite Runde: Glättung, Strände, Übergänge, Klippen nur an Fels/Steilküste, Seen im Hang, Tierbewegung; Commit `1bbd057`, Übergabe an Dennis | Workspace-Tests grün, Bilder Inselwelt und Seed 42, Hirsch-Bildfolge |
 
 ## Historie
 
