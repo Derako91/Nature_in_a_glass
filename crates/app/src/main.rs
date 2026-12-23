@@ -188,6 +188,8 @@ fn main() -> eframe::Result {
     // `--flaechen` startet mit Flächenfarben statt Grafik
     let no_graphics = std::env::args().any(|a| a == "--flaechen");
     let zoom: Option<f32> = arg("--zoom").and_then(|s| s.parse().ok());
+    // `--drehen N`: Blickrichtung in Vierteldrehungen (0–3)
+    let turn: u8 = arg("--drehen").and_then(|s| s.parse().ok()).unwrap_or(0);
     let select: Option<(u32, u32)> = arg("--select").and_then(|s| {
         let (x, y) = s.split_once(',')?;
         Some((x.trim().parse().ok()?, y.trim().parse().ok()?))
@@ -249,6 +251,8 @@ fn main() -> eframe::Result {
             if let Some(z) = zoom {
                 app.camera.zoom = z.clamp(0.4, view::MAX_ZOOM);
             }
+            app.camera.rotation = turn % 4;
+            view::set_rotation(app.camera.rotation);
             if let Some((x, y)) = select {
                 let w = &app.sim.world;
                 let i = w.idx(x.min(w.width - 1), y.min(w.height - 1));
@@ -783,7 +787,7 @@ impl App {
         ui.horizontal(|ui| {
             ui.set_height(20.0);
             let text = if self.status.is_empty() {
-                "Ziehen = Karte verschieben · Mausrad = Zoom · Klick = Feld untersuchen · Leertaste = Pause"
+                "Ziehen = Karte verschieben · Mausrad = Zoom · Q/E = drehen · Klick = Feld untersuchen · Leertaste = Pause"
             } else {
                 self.status.as_str()
             };

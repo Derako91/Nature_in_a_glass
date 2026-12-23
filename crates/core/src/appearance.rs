@@ -326,21 +326,43 @@ pub struct StreamDrop {
 /// einem mindestens 1 m tieferen Feld, auch ins Meer oder in einen See.
 /// Verbindungen nach hinten liegen an verdeckten Wänden und fehlen.
 pub fn stream_drops(world: &World, i: usize) -> Vec<StreamDrop> {
+    stream_drops_turned(world, i, 0)
+}
+
+/// Kartenversatz je Richtung (Reihenfolge wie [`STREAM_DIRS`]).
+const DIR_XY: [(i32, i32); 8] = [
+    (-1, -1),
+    (0, -1),
+    (1, -1),
+    (1, 0),
+    (1, 1),
+    (0, 1),
+    (-1, 1),
+    (-1, 0),
+];
+
+/// Wie [`stream_drops`], aber für eine um `turn` Vierteldrehungen gedrehte
+/// Ansicht: „vorn“ sind dann andere Nachbarn. `side` bezieht sich auf das
+/// Bild, `to` auf die Karte.
+pub fn stream_drops_turned(world: &World, i: usize, turn: u8) -> Vec<StreamDrop> {
     let Some(piece) = stream_piece(world, i) else {
         return Vec::new();
     };
     let (x, y) = world.xy(i);
     let e = world.tiles[i].elevation;
     let mut out = Vec::new();
-    for (d, side, dx, dy) in [(3, "right", 1, 0), (4, "corner", 1, 1), (5, "left", 0, 1)] {
+    for (view, side) in [(3, "right"), (4, "corner"), (5, "left")] {
+        // Kartenrichtung, die im Bild nach `view` zeigt
+        let d = (view + 8 - 2 * (turn as usize % 4)) % 8;
         if !piece.dirs.contains(&d) {
             continue;
         }
-        let (nx, ny) = (x + dx, y + dy);
-        if nx >= world.width || ny >= world.height {
+        let (dx, dy) = DIR_XY[d];
+        let (nx, ny) = (x as i32 + dx, y as i32 + dy);
+        if nx < 0 || ny < 0 || nx >= world.width as i32 || ny >= world.height as i32 {
             continue;
         }
-        let j = world.idx(nx, ny);
+        let j = world.idx(nx as u32, ny as u32);
         if e - world.tiles[j].elevation.max(0.0) < 1.0 {
             continue;
         }
