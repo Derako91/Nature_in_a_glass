@@ -581,11 +581,11 @@ tests:
 id: K1
 titel: "Isometrische Ansicht mit Q/E in Vierteldrehungen drehen (v0.28.0)"
 agent: claude
-zustand: in_arbeit
-naechster: claude
+zustand: uebergabe
+naechster: dennis
 haengt_ab_von: []
 branch: claude/vibrant-meitner-8r0hoc
-commit: null
+commit: 208b7a2671aa2e5aad6681827de6cce16547b466
 revier: [Cargo.toml, Cargo.lock, CLAUDE.md, crates/app/src/view.rs, crates/app/src/main.rs, crates/core/src/appearance.rs, docs/CHANGELOG.md, docs/gestaltung.md, versionsstand.md]
 pruefstufe: getestet
 tests:
@@ -612,7 +612,7 @@ aktualisiert: 2026-12-23T00:40Z
 ### Verlauf K1
 | Datum | Änderung | Test |
 | --- | --- | --- |
-| 23.12.2026 | Drehbare Kamera gebaut (Claude) | Workspace-Tests grün, Bilder in 4 Richtungen |
+| 23.12.2026 | Drehbare Kamera gebaut (Claude), Commit `208b7a2`, Übergabe an Dennis | Workspace-Tests grün, Bilder in 4 Richtungen |
 
 ## Historie
 
