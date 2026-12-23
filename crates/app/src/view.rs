@@ -4,6 +4,7 @@ use eframe::egui::{self, Color32, Mesh, Pos2, Rect, Shape, Stroke, Vec2};
 use nig_core::sim::{RILL_FLOW, STREAM_FLOW};
 use nig_core::world::POND_MM;
 use nig_core::{Simulation, Terrain, World};
+use std::sync::atomic::{AtomicU8, Ordering};
 
 use crate::atlas::{Atlas, Entry};
 
@@ -51,6 +52,8 @@ pub struct Camera {
     /// Bildschirmversatz der Kartenmitte relativ zur Mitte des Zeichenbereichs.
     pub pan: Vec2,
     pub zoom: f32,
+    /// Blickrichtung in Vierteldrehungen (0–3, nur isometrisch).
+    pub rotation: u8,
 }
 
 impl Default for Camera {
@@ -58,6 +61,7 @@ impl Default for Camera {
         Self {
             pan: Vec2::new(0.0, 30.0),
             zoom: 1.4,
+            rotation: 0,
         }
     }
 }
@@ -69,6 +73,7 @@ impl Camera {
         Self {
             pan: Vec2::new(0.0, 30.0 * 64.0 / n),
             zoom: 1.4 * 64.0 / n,
+            rotation: 0,
         }
     }
 }
@@ -238,13 +243,118 @@ pub struct DrawResult {
     pub hovered: Option<usize>,
 }
 
+// --- Drehen der isometrischen Ansicht in Vierteldrehungen ---
+//
+// Die Ansicht rechnet mit Blickkoordinaten (u, v): Die Karte wird vor dem
+// Projizieren um 0, 90, 180 oder 270 Grad gedreht. Gezeichnet wird von hinten
+// nach vorn in Blickkoordinaten; „vorn“ sind die Nachbarn bei u+1 und v+1.
+
+static ROTATION: AtomicU8 = AtomicU8::new(0);
+
+/// Blickrichtung für alle folgenden Zeichen- und Kamerarechnungen.
+pub fn set_rotation(r: u8) {
+    ROTATION.store(r % 4, Ordering::Relaxed);
+}
+
+fn rot() -> u8 {
+    ROTATION.load(Ordering::Relaxed)
+}
+
+/// Größe der Karte in Blickkoordinaten.
+fn view_dims(w: u32, h: u32) -> (u32, u32) {
+    if rot() % 2 == 1 { (h, w) } else { (w, h) }
+}
+
+/// Kartenfeld → Blickkoordinaten (auch für Punkte knapp außerhalb).
+fn to_view(x: f32, y: f32, w: u32, h: u32) -> (f32, f32) {
+    let (w, h) = (w as f32, h as f32);
+    match rot() {
+        0 => (x, y),
+        1 => (h - 1.0 - y, x),
+        2 => (w - 1.0 - x, h - 1.0 - y),
+        _ => (y, w - 1.0 - x),
+    }
+}
+
+/// Blickkoordinaten → Kartenfeld.
+fn from_view(u: u32, v: u32, w: u32, h: u32) -> (u32, u32) {
+    match rot() {
+        0 => (u, v),
+        1 => (v, h - 1 - u),
+        2 => (w - 1 - u, h - 1 - v),
+        _ => (w - 1 - v, u),
+    }
+}
+
+/// Kartenschritt, der im Bild einen Schritt (du, dv) bedeutet.
+fn world_step(du: i32, dv: i32) -> (i32, i32) {
+    match rot() {
+        0 => (du, dv),
+        1 => (dv, -du),
+        2 => (-du, -dv),
+        _ => (-dv, du),
+    }
+}
+
+/// Bildrichtung (Index in `STREAM_DIRS`) einer Kartenrichtung.
+fn view_dir(d: usize) -> usize {
+    (d + 2 * rot() as usize) % 8
+}
+
+/// Alle Felder von hinten nach vorn (Maleralgorithmus) in der aktuellen
+/// Blickrichtung.
+fn back_to_front(w: u32, h: u32) -> impl Iterator<Item = (u32, u32)> {
+    let (vw, vh) = view_dims(w, h);
+    (0..(vw + vh - 1)).flat_map(move |s| {
+        (0..vw).filter_map(move |u| {
+            let v = s.checked_sub(u)?;
+            (v < vh).then(|| from_view(u, v, w, h))
+        })
+    })
+}
+
 fn iso_center(x: u32, y: u32, w: u32, h: u32, zoom: f32) -> Pos2 {
-    let fx = x as f32 - w as f32 / 2.0;
-    let fy = y as f32 - h as f32 / 2.0;
+    // Nachbarn knapp außerhalb kommen als umgebrochene u32 an.
+    let (u, v) = to_view(x as i32 as f32, y as i32 as f32, w, h);
+    let (vw, vh) = view_dims(w, h);
+    let fx = u - vw as f32 / 2.0;
+    let fy = v - vh as f32 / 2.0;
     Pos2::new(
         (fx - fy) * ISO_TILE_W * 0.5 * zoom,
         (fx + fy) * ISO_TILE_H * 0.5 * zoom,
     )
+}
+
+/// Vierteldrehung der Kamera (`turn` = +1 im, −1 gegen den Uhrzeigersinn)
+/// um den Punkt in der Bildmitte.
+pub fn rotate_camera(cam: &mut Camera, world: &World, turn: i32) {
+    let (w, h) = (world.width, world.height);
+    let z = cam.zoom;
+    // Kartenpunkt in der Bildmitte (auf Meereshöhe)
+    let p = -cam.pan;
+    let a = p.x / (ISO_TILE_W * 0.5 * z);
+    let b = p.y / (ISO_TILE_H * 0.5 * z);
+    let (vw, vh) = view_dims(w, h);
+    let u = (a + b) * 0.5 + vw as f32 / 2.0;
+    let v = (b - a) * 0.5 + vh as f32 / 2.0;
+    let (x, y) = {
+        let (wf, hf) = (w as f32, h as f32);
+        match rot() {
+            0 => (u, v),
+            1 => (v, hf - 1.0 - u),
+            2 => (wf - 1.0 - u, hf - 1.0 - v),
+            _ => (wf - 1.0 - v, u),
+        }
+    };
+    cam.rotation = ((cam.rotation as i32 + turn).rem_euclid(4)) as u8;
+    set_rotation(cam.rotation);
+    let (u, v) = to_view(x, y, w, h);
+    let (vw, vh) = view_dims(w, h);
+    let (fx, fy) = (u - vw as f32 / 2.0, v - vh as f32 / 2.0);
+    cam.pan = -Vec2::new(
+        (fx - fy) * ISO_TILE_W * 0.5 * z,
+        (fx + fy) * ISO_TILE_H * 0.5 * z,
+    );
 }
 
 /// Kameraversatz, der ein Feld in die Bildmitte rückt.
@@ -631,12 +741,10 @@ fn draw_iso_gfx(
         tex_quad(mesh, p, [white; 4], c);
     };
 
-    for s in 0..(w + h - 1) {
-        for x in 0..w {
-            let Some(y) = s.checked_sub(x) else { continue };
-            if y >= h {
-                continue;
-            }
+    let (fx1, fy1) = world_step(1, 0);
+    let (fx2, fy2) = world_step(0, 1);
+    for (x, y) in back_to_front(w, h) {
+        {
             let i = world.idx(x, y);
             let t = &world.tiles[i];
             let e = t.elevation;
@@ -659,13 +767,13 @@ fn draw_iso_gfx(
             let wall = atlas.tile(ground.wall_id(), 0);
             for (drop, a, b, f) in [
                 (
-                    iso_lift(e, z) - iso_lift(height_of(x as i32 + 1, y as i32), z),
+                    iso_lift(e, z) - iso_lift(height_of(x as i32 + fx1, y as i32 + fy1), z),
                     east,
                     south,
                     0.72,
                 ),
                 (
-                    iso_lift(e, z) - iso_lift(height_of(x as i32, y as i32 + 1), z),
+                    iso_lift(e, z) - iso_lift(height_of(x as i32 + fx2, y as i32 + fy2), z),
                     south,
                     west,
                     0.56,
@@ -707,7 +815,7 @@ fn draw_iso_gfx(
             }
 
             // Wasser über Geländestufen (16.9): Streifen auf der vorderen Wand
-            for d in ap::stream_drops(world, i) {
+            for d in ap::stream_drops_turned(world, i, rot()) {
                 let (tx, ty) = world.xy(d.to as usize);
                 let drop = iso_lift(e, z) - iso_lift(height_of(tx as i32, ty as i32), z);
                 let (m, k) = match d.side {
@@ -813,7 +921,9 @@ fn draw_iso_gfx(
                 if let Some(ce) = atlas.get(&format!("{base}_c")) {
                     tex_rect(&mut mesh, top_rect, ce, lit);
                     for &d in &piece.dirs {
-                        if let Some(de) = atlas.get(&format!("{base}_{}", ap::STREAM_DIRS[d])) {
+                        if let Some(de) =
+                            atlas.get(&format!("{base}_{}", ap::STREAM_DIRS[view_dir(d)]))
+                        {
                             tex_rect(&mut mesh, top_rect, de, lit);
                         }
                     }
@@ -1687,6 +1797,21 @@ pub fn draw(
     let rect = resp.rect;
     painter.rect_filled(rect, 0.0, Color32::from_rgb(12, 26, 52));
 
+    // Blickrichtung: Q/E drehen die isometrische Ansicht um eine Vierteldrehung
+    set_rotation(cam.rotation);
+    if mode == ViewMode::Iso {
+        let typing = ui.ctx().memory(|m| m.focused().is_some());
+        let (left, right) =
+            ui.input(|i| (i.key_pressed(egui::Key::Q), i.key_pressed(egui::Key::E)));
+        let (left, right) = (left && !typing, right && !typing);
+        if left {
+            rotate_camera(cam, &sim.world, -1);
+        }
+        if right {
+            rotate_camera(cam, &sim.world, 1);
+        }
+    }
+
     // Kamera: ziehen = verschieben, Mausrad = zoomen (zum Mauszeiger hin)
     if resp.dragged() {
         cam.pan += resp.drag_delta();
@@ -1759,12 +1884,10 @@ pub fn draw(
             } else {
                 mesh.reserve_vertices((w * h * 12) as usize);
                 // Von hinten nach vorne zeichnen (Maleralgorithmus)
-                for s in 0..(w + h - 1) {
-                    for x in 0..w {
-                        let Some(y) = s.checked_sub(x) else { continue };
-                        if y >= h {
-                            continue;
-                        }
+                let (fx1, fy1) = world_step(1, 0);
+                let (fx2, fy2) = world_step(0, 1);
+                for (x, y) in back_to_front(w, h) {
+                    {
                         let i = world.idx(x, y);
                         let e = world.tiles[i].elevation;
                         let c = origin + iso_center(x, y, w, h, z).to_vec2()
@@ -1783,7 +1906,7 @@ pub fn draw(
                         let west = Pos2::new(c.x - hw, c.y);
                         // Seitenwände zu tieferen Nachbarn vorne
                         let drop_r =
-                            iso_lift(e, z) - iso_lift(height_of(x as i32 + 1, y as i32), z);
+                            iso_lift(e, z) - iso_lift(height_of(x as i32 + fx1, y as i32 + fy1), z);
                         if drop_r > 0.0 {
                             let d = Vec2::new(0.0, drop_r);
                             quad(
@@ -1793,7 +1916,7 @@ pub fn draw(
                             );
                         }
                         let drop_l =
-                            iso_lift(e, z) - iso_lift(height_of(x as i32, y as i32 + 1), z);
+                            iso_lift(e, z) - iso_lift(height_of(x as i32 + fx2, y as i32 + fy2), z);
                         if drop_l > 0.0 {
                             let d = Vec2::new(0.0, drop_l);
                             quad(
@@ -2063,4 +2186,60 @@ pub fn draw(
     }
 
     (resp, DrawResult { hovered })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Die Blickrichtung ist global: Tests, die sie ändern, nacheinander.
+    static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    /// In jeder Blickrichtung kommt jedes Feld genau einmal dran, und die
+    /// Nachbarn „vorn“ (u+1, v+1) erst nach ihm – sonst würden Wände verdeckt.
+    #[test]
+    fn every_rotation_draws_back_to_front() {
+        let _guard = TURN.lock().unwrap();
+        let (w, h) = (7u32, 5u32);
+        for r in 0..4 {
+            set_rotation(r);
+            let order: Vec<(u32, u32)> = back_to_front(w, h).collect();
+            assert_eq!(order.len(), (w * h) as usize);
+            let pos = |x: i32, y: i32| order.iter().position(|&p| p == (x as u32, y as u32));
+            for (k, &(x, y)) in order.iter().enumerate() {
+                for (du, dv) in [(1, 0), (0, 1)] {
+                    let (dx, dy) = world_step(du, dv);
+                    let (nx, ny) = (x as i32 + dx, y as i32 + dy);
+                    if nx < 0 || ny < 0 || nx >= w as i32 || ny >= h as i32 {
+                        continue;
+                    }
+                    assert!(pos(nx, ny).unwrap() > k, "Drehung {r}: vorn vor hinten");
+                    // Vorn heißt auch: weiter unten im Bild.
+                    let a = iso_center(x, y, w, h, 1.0);
+                    let b = iso_center(nx as u32, ny as u32, w, h, 1.0);
+                    assert!(b.y > a.y);
+                }
+            }
+        }
+        set_rotation(0);
+    }
+
+    /// Vier Vierteldrehungen führen zur Ausgangsansicht zurück.
+    #[test]
+    fn four_turns_return_home() {
+        let _guard = TURN.lock().unwrap();
+        let world = nig_core::Simulation::with_size(3, 16, 12).world;
+        let mut cam = Camera {
+            pan: Vec2::new(37.0, -12.0),
+            zoom: 2.0,
+            rotation: 0,
+        };
+        set_rotation(0);
+        for _ in 0..4 {
+            rotate_camera(&mut cam, &world, 1);
+        }
+        assert_eq!(cam.rotation, 0);
+        assert!((cam.pan - Vec2::new(37.0, -12.0)).length() < 0.01);
+        set_rotation(0);
+    }
 }

@@ -575,6 +575,45 @@ tests:
 | --- | --- | --- |
 | 22.12.2026 | 36 Nutzpflanzenbilder übergeben | Bildprüfung und Wiederholungsexport |
 
+## Paket K1 – Drehbare Kamera
+
+```yaml devhub-paket
+id: K1
+titel: "Isometrische Ansicht mit Q/E in Vierteldrehungen drehen (v0.28.0)"
+agent: claude
+zustand: in_arbeit
+naechster: claude
+haengt_ab_von: []
+branch: claude/vibrant-meitner-8r0hoc
+commit: null
+revier: [Cargo.toml, Cargo.lock, CLAUDE.md, crates/app/src/view.rs, crates/app/src/main.rs, crates/core/src/appearance.rs, docs/CHANGELOG.md, docs/gestaltung.md, versionsstand.md]
+pruefstufe: getestet
+tests:
+  - befehl: "cargo fmt --all --check; cargo clippy --release --all-targets -- -D warnings; cargo test --release --workspace"
+    datum: 2026-12-23
+    umgebung: Cloud-Container (Linux)
+    ergebnis: "alles grün, neu every_rotation_draws_back_to_front und four_turns_return_home; Simulation unverändert"
+    erfolgreich: true
+  - befehl: "nature-in-a-glass --seed 2024 --groesse inselwelt --years 10 --menschen --bei 95,21 --danach 40 --select 73,36 --zoom 6 --drehen 0..3"
+    datum: 2026-12-23
+    umgebung: Cloud-Container (xvfb)
+    ergebnis: "vier Blickrichtungen, Wände und Ufer richtig, gewähltes Feld bleibt in der Mitte"
+    erfolgreich: true
+frage: null
+aktualisiert: 2026-12-23T00:40Z
+```
+
+- **Problem:** Hänge und Wälder verdeckten Gärten und Lager. Wunsch von Dennis am 22.12.2026: „scroll und dreh mechanik für die Kamera“.
+- **Funktioniert:** Q/E drehen in Vierteldrehungen um die Bildmitte. Zeichenreihenfolge, Wände, Wasserfälle und Bachrichtungen folgen der Blickrichtung. Die Kartenansicht bleibt ungedreht. Startoption `--drehen`. Verschieben (Ziehen) gab es schon.
+- **Offen:** Bäume vor dem gewählten Feld durchsichtig machen (Idee). Gerichtete Bilder (Boot, Licht) bei Bedarf je Blickrichtung (gestaltung 16.15).
+- **Nächster Schritt:** Dennis prüft und übernimmt den PR; danach baut die Release-Pipeline v0.28.0.
+- **Verantwortlich:** Claude → Dennis · **Branch/Commit:** siehe Block · **Tests:** siehe Block.
+
+### Verlauf K1
+| Datum | Änderung | Test |
+| --- | --- | --- |
+| 23.12.2026 | Drehbare Kamera gebaut (Claude) | Workspace-Tests grün, Bilder in 4 Richtungen |
+
 ## Historie
 
 Inhalt von `versionsstand.md` bis 22.11.2026, **unverändert übernommen**:

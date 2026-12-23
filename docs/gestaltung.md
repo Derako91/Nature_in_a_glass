@@ -829,6 +829,13 @@ visuelle Abnahme durch Claude offen.
 - **Ausrichtung zum Wasser (seit v0.23.1, Claude, Paket P3):** `big_boats(&people, &world)` liefert jetzt `(feld, zustand, bildname)`. Liegt das Meer im Bild **hinter** dem Boot (oben), heißt das Bild wie bisher `boat_outrigger_beached_f0` (Schwimmer hinten/links – Codex' Bild aus PR #34 passt). Liegt das Meer **davor** (unten), heißt es `boat_outrigger_beached_front_f0`: dasselbe Boot, **Schwimmer vorn/rechts**, Licht von derselben Seite wie im Grundbild (also nicht einfach spiegeln). Gleiches Weltmaß 30, gleicher Fußpunkt, auch mit `@fern`-Stufe. Fehlt die Fassung, zeigt der Beobachter das Grundbild.
 - **Wunsch für später (noch keine Schnittstelle):** Auslegerboot auf dem Meer mit Insassen während einer Überfahrt. Die Überfahrt ist im Kern bisher ein Sprung am selben Tag; sobald sie Zeit braucht, kommt hier die Schnittstelle dazu.
 
+### 16.15 Drehbare Ansicht: Hinweis für die Gestaltung (v0.28.0, Claude)
+
+- **Was:** Die isometrische Ansicht dreht sich mit Q/E in Vierteldrehungen. Gezeichnet werden immer die beiden vorderen Wände (rechts `se`, links `sw`) und die Wasserfälle nach vorn. Bachstücke (`stream_*_<richtung>`) wählt der Beobachter in Bildrichtung, sie passen also ohne neue Bilder.
+- **Unverändert gedreht:** Bodenrauten, Überlagerungen und Gartenbilder werden nicht gedreht, sondern einfach auf die Raute gelegt. Pflanzen, Hütten, Tiere und Menschen stehen wie bisher aufrecht im Bild. Die Fußpunkte in der Raute bleiben in Bildkoordinaten.
+- **Worauf Codex achten kann:** Bilder mit fester Lichtrichtung oder fester Ausrichtung (Schatten auf Bodenrauten, das Auslegerboot am Ufer mit `boat_outrigger_beached_front_f0`, gerichtete Tiere und Menschen) sehen in jeder Blickrichtung gleich aus. Wirkt etwas in einer Richtung falsch, bitte melden. Die Schnittstelle kann dann die Blickrichtung mitliefern (`view::set_rotation`, Werte 0–3).
+- **Prüfen:** `--drehen N` beim Start (zusammen mit `--select`, `--zoom`).
+
 ### 16.14 Gärten je Nutzpflanze: Schnittstelle fertig (v0.25.0, Claude)
 
 - **Was:** Seit v0.25 gibt es drei Nutzpflanzen (ADR 0013): **Knollen** (feuchte Niederung, buschiges Kraut), **Wildgetreide** (eher trocken, Halme mit Ähren, im Reifezustand goldgelb) und **Hülsenfrüchte** (niedrige Ranken mit Schoten). Jeder Garten trägt genau eine davon; jedes Frühjahr kann die Art wechseln.

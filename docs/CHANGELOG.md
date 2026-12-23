@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.28.0 – Die Kamera dreht sich
+
+**Neu**
+- **Drehen mit Q und E:** Die isometrische Ansicht dreht sich in Vierteldrehungen. So schaut man hinter Hänge, Klippen und Wälder, die vorher etwa Gärten oder Lager verdeckten. Die Bildmitte bleibt dabei an derselben Stelle der Insel.
+- Hangwände, Ufer und Wasserfälle an Geländestufen werden in jeder Blickrichtung richtig gezeichnet. Bäche zeigen in die richtige Richtung.
+- Die Kartenansicht (von oben) bleibt ungedreht.
+- Startoption für Prüfläufe: `--drehen 0–3`.
+
 ## 0.27.1 – Gärten je Nutzpflanze (Codex)
 
 **Neu**
