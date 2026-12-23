@@ -621,11 +621,11 @@ aktualisiert: 2026-12-23T12:00Z
 id: K2
 titel: "Isometrische Ansicht mit Hängen statt Klötzchen, Klippen bleiben (v0.29.0)"
 agent: claude
-zustand: in_arbeit
-naechster: claude
+zustand: uebergabe
+naechster: dennis
 haengt_ab_von: [K1]
 branch: claude/vibrant-meitner-8r0hoc
-commit: null
+commit: dde3a1175c887bf002f8110f152eaa6cce9e290d
 revier: [Cargo.toml, Cargo.lock, CLAUDE.md, crates/app/src/view.rs, crates/app/src/main.rs, docs/CHANGELOG.md, docs/gestaltung.md, versionsstand.md]
 pruefstufe: getestet
 tests:
@@ -647,12 +647,13 @@ aktualisiert: 2026-12-23T13:30Z
 - **Funktioniert:** Eckhöhen aus dem Mittel der Nachbarn, Wände nur an Klippen über 40 m, Licht auf Hängen, Fußpunkte auf dem Hang, Auswahlrahmen und Farbebenen folgen. Taste G / `--kantig` für die alte Ansicht. Nur Darstellung, Kern unverändert.
 - **Offen:** Weiche Küstenlinie, Übergänge zwischen Bodenbildern (Codex, gestaltung 16.16). Kartenansicht bleibt kantig.
 - **Nächster Schritt:** Dennis sieht sich die Bilder an und entscheidet über den PR.
-- **Verantwortlich:** Claude · **Branch/Commit:** siehe Block · **Tests:** siehe Block.
+- **Verantwortlich:** Claude → Dennis · **Branch/Commit:** siehe Block · **Tests:** siehe Block.
 
 ### Verlauf K2
 | Datum | Änderung | Test |
 | --- | --- | --- |
 | 23.12.2026 | Probe auf Wunsch von Dennis („Probe bauen“), danach ausgebaut („Weiter ausbauen“) | Bilder vorher/nachher |
+| 23.12.2026 | Weiches Gelände gebaut (Claude), Commit `dde3a11`, Übergabe an Dennis | Workspace-Tests grün, Bilder Zoom 3/8, gedreht, Farbebene |
 
 ## Historie
 
