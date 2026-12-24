@@ -621,8 +621,8 @@ aktualisiert: 2026-12-23T12:00Z
 id: K2
 titel: "Weiches Gelände (Hänge, Strände, Übergänge, Klippen nur an Fels und Steilküste) und natürlichere Tierbewegung (v0.29.0)"
 agent: claude
-zustand: uebergabe
-naechster: dennis
+zustand: erledigt
+naechster: keiner
 haengt_ab_von: [K1]
 branch: claude/vibrant-meitner-8r0hoc
 commit: 1bbd0572d8bae5c93db362b4dc3ddd43bc2c3ee4
@@ -640,14 +640,14 @@ tests:
     ergebnis: "Hänge geschlossen ohne Lücken und Fugen, Strände flach ins Meer, Felswand nur am Gipfel, Böden und Licht fließend, Hütten und Bäume auf dem Hang"
     erfolgreich: true
 frage: null
-aktualisiert: 2026-12-23T19:10Z
+aktualisiert: 2026-12-24T02:20Z
 ```
 
 - **Problem:** Die Insel bestand aus Klötzchen; Dennis wünscht am 23.12.2026 weichere Formen, „wirklich wie 3D-Welt langsam“, ruhig beim Drehen und Zoomen.
 - **Funktioniert:** Geglättetes Relief (`crates/app/src/view/relief.rs`), Eckhöhen je Gitterpunkt, Strände auf Meereshöhe, Wände nur im Gebirge (>15 m) und an Steilküsten (>8 m), Böden, Überlagerungen und Licht je Ecke verblendet, Fußpunkte auf dem Hang. Taste G / `--kantig` für die alte Ansicht. Nur Darstellung, Kern unverändert. Zweite Runde auf Wunsch von Dennis: „bessere Übergänge, sanfteres Gefälle, Strand, Klippen wo wirklich Klippen sind“.
 - **Tiere:** Auf Wunsch von Dennis („bei den Hirschen fehlen mir natürliche Bewegungen“) gehen Hirsche, Wölfe und Füchse bei 1 Std/s in Etappen mit Fresspausen, Schrittbild nach Strecke, Blickrichtung aus der Bewegung im Bild (`wander` in view.rs; `AnimalSprite.prev_pos`/`key` neu, nur Darstellung). Mehr Bewegungsbilder bei Codex (gestaltung 16.17).
 - **Offen:** Kartenansicht und Farbebenen ohne Verblendung (nur Hänge). Einzelne Erdkanten neben Felsvorsprüngen.
-- **Nächster Schritt:** Dennis sieht sich die Bilder an und entscheidet über den PR.
+- **Nächster Schritt:** – (abgeschlossen)
 - **Verantwortlich:** Claude → Dennis · **Branch/Commit:** siehe Block · **Tests:** siehe Block.
 
 ### Verlauf K2
@@ -656,6 +656,7 @@ aktualisiert: 2026-12-23T19:10Z
 | 23.12.2026 | Probe auf Wunsch von Dennis („Probe bauen“), danach ausgebaut („Weiter ausbauen“) | Bilder vorher/nachher |
 | 23.12.2026 | Weiches Gelände gebaut (Claude), Commit `dde3a11`, Übergabe an Dennis | Workspace-Tests grün, Bilder Zoom 3/8, gedreht, Farbebene |
 | 23.12.2026 | Zweite Runde: Glättung, Strände, Übergänge, Klippen nur an Fels/Steilküste, Seen im Hang, Tierbewegung; Commit `1bbd057`, Übergabe an Dennis | Workspace-Tests grün, Bilder Inselwelt und Seed 42, Hirsch-Bildfolge |
+| 24.12.2026 | Angenommen durch Merge PR #45 (`cc9f70a`), Dennis | – (Merge ist Annahme, kein Test) |
 
 ## Historie
 
