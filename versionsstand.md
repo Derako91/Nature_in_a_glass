@@ -615,6 +615,48 @@ aktualisiert: 2026-12-23T12:00Z
 | 23.12.2026 | Drehbare Kamera gebaut (Claude), Commit `208b7a2`, Übergabe an Dennis | Workspace-Tests grün, Bilder in 4 Richtungen |
 | 23.12.2026 | Angenommen durch Merge PR #44 (`3045e46`), Dennis | – (Merge ist Annahme, kein Test) |
 
+## Paket K2 – Weiches Gelände
+
+```yaml devhub-paket
+id: K2
+titel: "Weiches Gelände (Hänge, Strände, Übergänge, Klippen nur an Fels und Steilküste) und natürlichere Tierbewegung (v0.29.0)"
+agent: claude
+zustand: uebergabe
+naechster: dennis
+haengt_ab_von: [K1]
+branch: claude/vibrant-meitner-8r0hoc
+commit: 1bbd0572d8bae5c93db362b4dc3ddd43bc2c3ee4
+revier: [Cargo.toml, Cargo.lock, CLAUDE.md, crates/app/src/view.rs, crates/app/src/view/relief.rs, crates/app/src/main.rs, crates/core/src/appearance.rs, docs/CHANGELOG.md, docs/gestaltung.md, versionsstand.md]
+pruefstufe: getestet
+tests:
+  - befehl: "cargo fmt --all --check; cargo clippy --release --all-targets -- -D warnings; cargo test --release --workspace"
+    datum: 2026-12-23
+    umgebung: Cloud-Container (Linux)
+    ergebnis: "alles grün, neu smooth_corners_meet_their_neighbors, beaches_reach_the_sea_and_soil_never_walls, ground_at_hits_the_corners; Simulation unverändert"
+    erfolgreich: true
+  - befehl: "nature-in-a-glass --seed 2024 --groesse inselwelt --years 10 --menschen --bei 95,21 --danach 40 --select 67,43 --zoom 8|3 [--kantig] [--drehen 2] [--layer hoehe]"
+    datum: 2026-12-23
+    umgebung: Cloud-Container (xvfb)
+    ergebnis: "Hänge geschlossen ohne Lücken und Fugen, Strände flach ins Meer, Felswand nur am Gipfel, Böden und Licht fließend, Hütten und Bäume auf dem Hang"
+    erfolgreich: true
+frage: null
+aktualisiert: 2026-12-23T19:10Z
+```
+
+- **Problem:** Die Insel bestand aus Klötzchen; Dennis wünscht am 23.12.2026 weichere Formen, „wirklich wie 3D-Welt langsam“, ruhig beim Drehen und Zoomen.
+- **Funktioniert:** Geglättetes Relief (`crates/app/src/view/relief.rs`), Eckhöhen je Gitterpunkt, Strände auf Meereshöhe, Wände nur im Gebirge (>15 m) und an Steilküsten (>8 m), Böden, Überlagerungen und Licht je Ecke verblendet, Fußpunkte auf dem Hang. Taste G / `--kantig` für die alte Ansicht. Nur Darstellung, Kern unverändert. Zweite Runde auf Wunsch von Dennis: „bessere Übergänge, sanfteres Gefälle, Strand, Klippen wo wirklich Klippen sind“.
+- **Tiere:** Auf Wunsch von Dennis („bei den Hirschen fehlen mir natürliche Bewegungen“) gehen Hirsche, Wölfe und Füchse bei 1 Std/s in Etappen mit Fresspausen, Schrittbild nach Strecke, Blickrichtung aus der Bewegung im Bild (`wander` in view.rs; `AnimalSprite.prev_pos`/`key` neu, nur Darstellung). Mehr Bewegungsbilder bei Codex (gestaltung 16.17).
+- **Offen:** Kartenansicht und Farbebenen ohne Verblendung (nur Hänge). Einzelne Erdkanten neben Felsvorsprüngen.
+- **Nächster Schritt:** Dennis sieht sich die Bilder an und entscheidet über den PR.
+- **Verantwortlich:** Claude → Dennis · **Branch/Commit:** siehe Block · **Tests:** siehe Block.
+
+### Verlauf K2
+| Datum | Änderung | Test |
+| --- | --- | --- |
+| 23.12.2026 | Probe auf Wunsch von Dennis („Probe bauen“), danach ausgebaut („Weiter ausbauen“) | Bilder vorher/nachher |
+| 23.12.2026 | Weiches Gelände gebaut (Claude), Commit `dde3a11`, Übergabe an Dennis | Workspace-Tests grün, Bilder Zoom 3/8, gedreht, Farbebene |
+| 23.12.2026 | Zweite Runde: Glättung, Strände, Übergänge, Klippen nur an Fels/Steilküste, Seen im Hang, Tierbewegung; Commit `1bbd057`, Übergabe an Dennis | Workspace-Tests grün, Bilder Inselwelt und Seed 42, Hirsch-Bildfolge |
+
 ## Historie
 
 Inhalt von `versionsstand.md` bis 22.11.2026, **unverändert übernommen**:

@@ -252,6 +252,8 @@ fn main() -> eframe::Result {
                 app.camera.zoom = z.clamp(0.4, view::MAX_ZOOM);
             }
             app.camera.rotation = turn % 4;
+            // `--kantig`: Gelände als Klötzchen wie vor v0.29
+            view::set_smooth(!std::env::args().any(|a| a == "--kantig"));
             view::set_rotation(app.camera.rotation);
             if let Some((x, y)) = select {
                 let w = &app.sim.world;
@@ -787,7 +789,7 @@ impl App {
         ui.horizontal(|ui| {
             ui.set_height(20.0);
             let text = if self.status.is_empty() {
-                "Ziehen = Karte verschieben · Mausrad = Zoom · Q/E = drehen · Klick = Feld untersuchen · Leertaste = Pause"
+                "Ziehen = Karte verschieben · Mausrad = Zoom · Q/E = drehen · G = Gelände weich/kantig · Klick = Feld untersuchen · Leertaste = Pause"
             } else {
                 self.status.as_str()
             };
@@ -1858,6 +1860,7 @@ impl eframe::App for App {
                         time_s: ui.input(|i| i.time),
                         animate: self.speed == 0 && self.running,
                         day_frac: (self.sim.hour_of_day() as f32 + self.owed_hours as f32) / 24.0,
+                        day: self.sim.time_hours / 24,
                         hourly: self.speed == 0,
                     }),
             );

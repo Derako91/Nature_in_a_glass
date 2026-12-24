@@ -829,6 +829,21 @@ visuelle Abnahme durch Claude offen.
 - **Ausrichtung zum Wasser (seit v0.23.1, Claude, Paket P3):** `big_boats(&people, &world)` liefert jetzt `(feld, zustand, bildname)`. Liegt das Meer im Bild **hinter** dem Boot (oben), heißt das Bild wie bisher `boat_outrigger_beached_f0` (Schwimmer hinten/links – Codex' Bild aus PR #34 passt). Liegt das Meer **davor** (unten), heißt es `boat_outrigger_beached_front_f0`: dasselbe Boot, **Schwimmer vorn/rechts**, Licht von derselben Seite wie im Grundbild (also nicht einfach spiegeln). Gleiches Weltmaß 30, gleicher Fußpunkt, auch mit `@fern`-Stufe. Fehlt die Fassung, zeigt der Beobachter das Grundbild.
 - **Wunsch für später (noch keine Schnittstelle):** Auslegerboot auf dem Meer mit Insassen während einer Überfahrt. Die Überfahrt ist im Kern bisher ein Sprung am selben Tag; sobald sie Zeit braucht, kommt hier die Schnittstelle dazu.
 
+### 16.17 Tierbewegung: Hinweis für die Gestaltung (v0.29.0, Claude)
+
+- **Was:** Bei 1 Std/s gehen Hirsche, Wölfe und Füchse in 6 Etappen am Tag: In der ersten Hälfte einer Etappe gehen sie (`walk`), in der zweiten fressen sie (`graze`). Rennende Tiere (`run`) laufen durch. Ruhende (`rest`) bleiben liegen.
+- **Schrittbild nach Strecke:** Das Bild von `walk` und `run` wechselt nach zurückgelegter Strecke, nicht nach Zeit: ein Bild je etwa ein Viertel (Gehen) bzw. knapp die Hälfte (Rennen) der Körperlänge. Die Füße rutschen also nicht, egal wie schnell die Etappe ist.
+- **Blickrichtung `l`/`r`** ergibt sich aus der Bewegung im Bild, auch bei gedrehter Kamera.
+- **Was Dennis sich wünscht:** natürlichere Bewegungen, vor allem beim Hirsch. Mehr Bilder würden sofort wirken, ohne Änderung an der Schnittstelle: `walk` und `run` mit 6–8 statt 4 Bildern (der Beobachter zählt die vorhandenen Bilder noch fest mit 4 – bitte melden, dann stelle ich auf „so viele wie da sind“ um). `graze` mit Kopf senken, kauen und Kopf heben, `rest` mit Ohrenzucken.
+
+### 16.16 Weiches Gelände: Hinweis für die Gestaltung (v0.29.0, Claude)
+
+- **Was:** Die Bodenraute ist nicht mehr waagrecht. Jede ihrer vier Ecken liegt auf eigener Höhe (geglättetes Relief), die Raute wird also schräg verzerrt. Wände (`*_wall`) erscheinen nur noch an echten Klippen: im Gebirge (Sprung über 35 m) und an Steilküsten (Land über 8 m direkt am Meer). Das Meer bleibt eben, flaches Land läuft auf Meereshöhe als Strand hinein. Teiche und Seen folgen dem Hang.
+- **Übergänge macht der Beobachter selbst:** Jede Ecke trägt die Anteile der Bodenarten (`ground_*`, `water_*`) und die Deckkraft der Überlagerungen (`ground_grass_*`, `ground_shrub_floor`, `ground_forest_floor`, `ground_burnt`, `ground_silt`) der Felder, die sich die Ecke teilen. Die Bilder werden mit diesen Anteilen übereinander gelegt, Übergänge entstehen also ohne eigene Übergangsbilder. Codex' Entwürfe in `assets/nature/transitions/` werden dafür nicht gebraucht.
+- **Licht:** Der Beobachter hellt Hänge zur Lichtseite (rechts oben) auf und dunkelt abgewandte ab, je Ecke und fließend, höchstens etwa ±30 %. Bodenbilder brauchen deshalb keine eigene Hangschattierung.
+- **Worauf Codex achten kann:** Bodenbilder sollten bis an den Rautenrand gefüllt und nahtlos kachelbar sein. Der Rand wird nicht mehr abgetastet (1 % Abstand), harte Ränder und Rahmen in den Bildern fallen aber jetzt stärker auf. Wirkt eine Mischung unschön (z. B. Sand mit Waldboden), bitte melden: Die Anteile lassen sich je Bodenart gewichten.
+- **Prüfen:** Taste G oder `--kantig` zum Vergleich mit den Klötzchen.
+
 ### 16.15 Drehbare Ansicht: Hinweis für die Gestaltung (v0.28.0, Claude)
 
 - **Was:** Die isometrische Ansicht dreht sich mit Q/E in Vierteldrehungen. Gezeichnet werden immer die beiden vorderen Wände (rechts `se`, links `sw`) und die Wasserfälle nach vorn. Bachstücke (`stream_*_<richtung>`) wählt der Beobachter in Bildrichtung, sie passen also ohne neue Bilder.

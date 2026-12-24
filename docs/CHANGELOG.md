@@ -1,5 +1,18 @@
 # Änderungen
 
+## 0.29.0 – Weiches Gelände
+
+**Neu**
+- **Hänge statt Klötzchen:** Das Gelände wird geglättet, und jedes Feld nimmt an seinen Ecken die Höhe der Nachbarn an. Aus den vielen Stufen werden sanfte Hänge, und die Inseln wirken wie eine zusammenhängende Landschaft.
+- **Strände:** Flaches Land läuft auf Meereshöhe ins Wasser, der Sand geht weich in Flachwasser und tiefes Meer über. Teiche und Seen liegen als weiche Wasserflächen im Hang.
+- **Klippen nur, wo wirklich welche sind:** Felswände stehen nur noch im Gebirge (mehr als 35 m Sprung) und an Steilküsten, wo Land höher als 8 m direkt ans Meer stößt. Eine Wand läuft dann über die ganze Kante. Erde bildet immer Hänge.
+- **Weiche Übergänge:** Erde, Sand, Fels, Gras, Waldboden und Brandflächen gehen über die Feldecken fließend ineinander über, ohne Schachbrettkanten. Die feinen gepunkteten Fugen zwischen den Feldern sind weg.
+- **Licht auf den Hängen:** Hänge zur Lichtseite sind heller, abgewandte dunkler, ebenfalls fließend. So erkennt man Hügel und Mulden auch aus der Ferne.
+- Bäume, Hütten, Tiere und Menschen stehen auf dem Hang an ihrer Stelle. Auswahlrahmen und Farbebenen (Höhe, Feuchte …) folgen dem Hang.
+- **Tiere gehen natürlicher** (bei 1 Std/s): Hirsche, Wölfe und Füchse gehen über den Tag in mehreren kurzen Etappen, mit Fresspausen und kleinen Umwegen, statt in einem Zug von Feld zu Feld zu gleiten. Die Beine bewegen sich nur beim Gehen und im Takt der Schritte, und die Tiere schauen in ihre Laufrichtung, auch bei gedrehter Kamera.
+- **Taste G** schaltet zurück auf die Klötzchen-Ansicht, etwa zum Vergleichen. Startoption `--kantig` für Prüfläufe.
+- Die Simulation ändert sich nicht: Höhen, Wasser und Bewohner rechnen weiter mit ganzen Feldern.
+
 ## 0.28.0 – Die Kamera dreht sich
 
 **Neu**

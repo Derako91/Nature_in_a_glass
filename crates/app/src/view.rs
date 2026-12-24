@@ -4,9 +4,11 @@ use eframe::egui::{self, Color32, Mesh, Pos2, Rect, Shape, Stroke, Vec2};
 use nig_core::sim::{RILL_FLOW, STREAM_FLOW};
 use nig_core::world::POND_MM;
 use nig_core::{Simulation, Terrain, World};
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 
 use crate::atlas::{Atlas, Entry};
+
+mod relief;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ViewMode {
@@ -251,6 +253,178 @@ pub struct DrawResult {
 
 static ROTATION: AtomicU8 = AtomicU8::new(0);
 
+/// Weiches Gelände (v0.29): Feldecken folgen den Nachbarn, statt jedes Feld
+/// als Klötzchen zu zeichnen. Nur echte Klippen bleiben steil. Taste G
+/// schaltet zurück auf Klötzchen.
+static SMOOTH: AtomicBool = AtomicBool::new(true);
+
+pub fn set_smooth(on: bool) {
+    SMOOTH.store(on, Ordering::Relaxed);
+}
+
+pub fn smooth() -> bool {
+    SMOOTH.load(Ordering::Relaxed)
+}
+
+/// Kartenversatz einer Feldecke: Ecke (du, dv) der Raute im Bild (0,0 oben,
+/// 1,0 rechts, 1,1 unten, 0,1 links) → Gitterpunkt (x+ox, y+oy) der Karte.
+fn corner_offset(du: i32, dv: i32) -> (i32, i32) {
+    match rot() {
+        0 => (du, dv),
+        1 => (dv, 1 - du),
+        2 => (1 - du, 1 - dv),
+        _ => (1 - dv, du),
+    }
+}
+
+/// Gitterpunkt der Karte zur Bildecke (du, dv) des Feldes (x, y).
+fn grid_point(x: u32, y: u32, du: i32, dv: i32) -> (i32, i32) {
+    let (ox, oy) = corner_offset(du, dv);
+    (x as i32 + ox, y as i32 + oy)
+}
+
+/// Bildecken einer Raute in Reihenfolge oben, rechts, unten, links.
+const DIAMOND: [(i32, i32); 4] = [(0, 0), (1, 0), (1, 1), (0, 1)];
+
+/// Höhe (m, nicht unter null) einer Feldecke; im Klötzchen-Gelände die Feldhöhe.
+fn corner_height(world: &World, x: u32, y: u32, du: i32, dv: i32) -> f32 {
+    let i = world.idx(x, y);
+    if !smooth() {
+        return world.tiles[i].elevation.max(0.0);
+    }
+    let (gx, gy) = grid_point(x, y, du, dv);
+    relief::with(world, |r| r.corner(i, gx, gy).height)
+}
+
+/// Die vier Eckhöhen eines Feldes in Bildreihenfolge oben, rechts, unten, links.
+fn corners(world: &World, x: u32, y: u32) -> [f32; 4] {
+    DIAMOND.map(|(du, dv)| corner_height(world, x, y, du, dv))
+}
+
+/// Höhe der Feldmitte (m): im weichen Gelände der Mittelwert der Ecken.
+fn surface_m(world: &World, i: usize) -> f32 {
+    if smooth() {
+        let (x, y) = world.xy(i);
+        corners(world, x, y).iter().sum::<f32>() / 4.0
+    } else {
+        world.tiles[i].elevation
+    }
+}
+
+/// Helligkeit eines Hangs aus seinen Eckhöhen: Licht kommt von rechts oben
+/// (gestaltung 3); Flächen, die nach rechts abfallen, sind heller.
+fn slope_light(ch: [f32; 4]) -> f32 {
+    (1.0 + 0.025 * (ch[3] - ch[1]) + 0.012 * (ch[2] - ch[0])).clamp(0.65, 1.25)
+}
+
+/// Was der Boden an den vier Ecken einer Raute zeigt: Helligkeit, Anteile der
+/// Bodenarten und Deckkraft der Überlagerungen – gemittelt über die Felder,
+/// die sich die Ecke teilen. So gehen Nachbarfelder ohne Kante ineinander über.
+struct Blend {
+    light: [f32; 4],
+    ground: [[f32; 4]; relief::GROUNDS.len()],
+    overlay: [[f32; 4]; relief::OVERLAYS.len()],
+}
+
+fn blend(world: &World, x: u32, y: u32, tile_light: &[f32]) -> Blend {
+    let i = world.idx(x, y);
+    relief::with(world, |r| {
+        let mut b = Blend {
+            light: [1.0; 4],
+            ground: [[0.0; 4]; relief::GROUNDS.len()],
+            overlay: [[0.0; 4]; relief::OVERLAYS.len()],
+        };
+        for (k, (du, dv)) in DIAMOND.into_iter().enumerate() {
+            let (gx, gy) = grid_point(x, y, du, dv);
+            let c = r.corner(i, gx, gy);
+            let m: Vec<usize> = c.members.iter().flatten().copied().collect();
+            let n = m.len() as f32;
+            b.light[k] = m.iter().map(|&j| tile_light[j]).sum::<f32>() / n;
+            for &j in &m {
+                if let Some(g) = relief::GROUNDS.iter().position(|g| *g == r.ground[j]) {
+                    b.ground[g][k] += 1.0 / n;
+                }
+                for (o, a) in r.overlay[j].iter().enumerate() {
+                    b.overlay[o][k] += a / n;
+                }
+            }
+        }
+        b
+    })
+}
+
+/// Helligkeit je Feld für das Hanglicht (im Klötzchen-Gelände überall 1).
+fn tile_lights(world: &World) -> Vec<f32> {
+    if !smooth() {
+        return vec![1.0; world.tiles.len()];
+    }
+    (0..world.tiles.len())
+        .map(|i| {
+            let (x, y) = world.xy(i);
+            slope_light(corners(world, x, y))
+        })
+        .collect()
+}
+
+/// Ein Feld im Bild: Mitte, Rautenecken (oben, rechts, unten, links) auf ihrer
+/// Höhe und die Höhe der beiden vorderen Wände je Kantenende (Bildpunkte).
+struct TileShape {
+    c: Pos2,
+    pts: [Pos2; 4],
+    heights: [f32; 4],
+    /// (rechte Wand oben-rechts/unten, linke Wand unten/links)
+    walls: [(f32, f32); 2],
+}
+
+fn tile_shape(world: &World, x: u32, y: u32, origin: Pos2, z: f32) -> TileShape {
+    let (w, h) = (world.width, world.height);
+    let (hw, hh) = (ISO_TILE_W * 0.5 * z, ISO_TILE_H * 0.5 * z);
+    let flat = origin + iso_center(x, y, w, h, z).to_vec2();
+    let ch = corners(world, x, y);
+    let lift = |k: usize| Vec2::new(0.0, iso_lift(ch[k], z));
+    let pts = [
+        Pos2::new(flat.x, flat.y - hh) - lift(0),
+        Pos2::new(flat.x + hw, flat.y) - lift(1),
+        Pos2::new(flat.x, flat.y + hh) - lift(2),
+        Pos2::new(flat.x - hw, flat.y) - lift(3),
+    ];
+    let c = flat - Vec2::new(0.0, iso_lift(ch.iter().sum::<f32>() / 4.0, z));
+    // Eckhöhen der vorderen Nachbarn an den gemeinsamen Kanten: die rechte
+    // Kante (rechts, unten) trifft beim Nachbarn u+1 auf (oben, links), die
+    // linke Kante (unten, links) beim Nachbarn v+1 auf (rechts, oben).
+    // Die Raute wird in Bildreihenfolge oben, rechts, unten, links abgelegt.
+    let neighbor = |du: i32, dv: i32, k: [(i32, i32); 2]| -> [f32; 2] {
+        let (dx, dy) = world_step(du, dv);
+        let (nx, ny) = (x as i32 + dx, y as i32 + dy);
+        if nx < 0 || ny < 0 || nx >= w as i32 || ny >= h as i32 {
+            return [0.0; 2];
+        }
+        k.map(|(a, b)| corner_height(world, nx as u32, ny as u32, a, b))
+    };
+    let r = neighbor(1, 0, [(0, 0), (0, 1)]);
+    let l = neighbor(0, 1, [(1, 0), (0, 0)]);
+    let drop = |mine: f32, theirs: f32| (iso_lift(mine, z) - iso_lift(theirs, z)).max(0.0);
+    TileShape {
+        c,
+        pts,
+        heights: ch,
+        walls: [
+            (drop(ch[1], r[0]), drop(ch[2], r[1])),
+            (drop(ch[2], l[0]), drop(ch[3], l[1])),
+        ],
+    }
+}
+
+/// Wie hoch der Boden an einem Punkt der Raute liegt (m), für Fußpunkte von
+/// Pflanzen, Tieren und Hütten: (u, v) je −1..1 wie `appearance::Sprite`.
+fn ground_at(heights: [f32; 4], u: f32, v: f32) -> f32 {
+    // p = 1 an der Kante oben–rechts, q = 1 an der Kante rechts–unten
+    let p = ((u - v + 1.0) * 0.5).clamp(0.0, 1.0);
+    let q = ((u + v + 1.0) * 0.5).clamp(0.0, 1.0);
+    let [n, e, s, w] = heights;
+    w * (1.0 - p) * (1.0 - q) + n * p * (1.0 - q) + e * p * q + s * (1.0 - p) * q
+}
+
 /// Blickrichtung für alle folgenden Zeichen- und Kamerarechnungen.
 pub fn set_rotation(r: u8) {
     ROTATION.store(r % 4, Ordering::Relaxed);
@@ -363,7 +537,7 @@ pub fn focus_pan(world: &World, i: usize, mode: ViewMode, zoom: f32) -> Vec2 {
     match mode {
         ViewMode::Iso => {
             let c = iso_center(x, y, world.width, world.height, zoom);
-            -(c.to_vec2() - Vec2::new(0.0, iso_lift(world.tiles[i].elevation, zoom)))
+            -(c.to_vec2() - Vec2::new(0.0, iso_lift(surface_m(world, i), zoom)))
         }
         ViewMode::Map => {
             let cell = MAP_CELL * zoom;
@@ -538,6 +712,8 @@ pub struct Gfx<'a> {
     pub animate: bool,
     /// Anteil des Tages (0..1) für das Gleiten.
     pub day_frac: f32,
+    /// Laufender Tag (für Bewegungsmuster der Tiere).
+    pub day: u64,
     /// Bei 1 Std/s (auch angehalten): Menschen schlafen nachts, gehen morgens.
     pub hourly: bool,
 }
@@ -553,6 +729,118 @@ fn tex_quad(mesh: &mut Mesh, p: [Pos2; 4], uv: [Pos2; 4], c: Color32) {
     }
     mesh.add_triangle(i, i + 1, i + 2);
     mesh.add_triangle(i, i + 2, i + 3);
+}
+
+/// Wo ein Tier gerade steht und ob es geht.
+struct Stroll {
+    pos: Pos2,
+    moving: bool,
+    /// zurückgelegte Strecke der laufenden Etappe (Bildpunkte, für die Schritte)
+    travelled: f32,
+    /// Blick nach rechts (aus der letzten Bewegung im Bild)
+    right: Option<bool>,
+}
+
+/// Etappen je Tag: Tiere gehen ein Stück, fressen, gehen weiter.
+const STROLL_STAGES: usize = 6;
+/// Anteil einer Etappe, in dem das Tier geht (der Rest: fressen, schauen).
+const STROLL_WALK: f32 = 0.5;
+
+/// Weg eines Tiers über den Tag von `from` (gestern) nach `to` (heute) in
+/// Etappen mit Pausen und kleinen Umwegen. Am Tagesanfang und -ende steht es
+/// genau an seinem Platz, so schließen die Tage lückenlos an. Rennende Tiere
+/// laufen ohne Pause durch. Nur Darstellung.
+fn wander(seed: u64, from: Pos2, to: Pos2, frac: f32, run: bool, hw: f32, hh: f32) -> Stroll {
+    let frac = frac.clamp(0.0, 0.9999);
+    if run {
+        let pos = from + (to - from) * frac;
+        let dx = to.x - from.x;
+        return Stroll {
+            pos,
+            moving: true,
+            travelled: (to - from).length() * frac,
+            right: (dx.abs() > 0.5).then_some(dx > 0.0),
+        };
+    }
+    // Zufall je Tier und Tag (`seed`), unabhängig von der Kamera
+    let unit = |k: u64| {
+        let h = nig_core::rng::hash2(k as i32, (k >> 32) as i32, seed);
+        (h % 10_000) as f32 / 10_000.0
+    };
+    // Anteil der Strecke je Etappe: manche Etappen bleibt es (nur fressen)
+    let mut weight = [0.0f32; STROLL_STAGES];
+    for (k, w) in weight.iter_mut().enumerate() {
+        let r = unit(k as u64 * 3 + 1);
+        *w = if r < 0.3 { 0.0 } else { 0.5 + r };
+    }
+    let total: f32 = weight.iter().sum();
+    let mut points = [from; STROLL_STAGES + 1];
+    let mut done = 0.0;
+    for k in 1..=STROLL_STAGES {
+        done += if total > 0.0 {
+            weight[k - 1] / total
+        } else {
+            1.0 / STROLL_STAGES as f32
+        };
+        let base = from + (to - from) * done;
+        points[k] = if k == STROLL_STAGES {
+            to
+        } else {
+            // kleiner Umweg beim Grasen
+            base + Vec2::new(
+                (unit(k as u64 * 3 + 2) - 0.5) * hw * 0.5,
+                (unit(k as u64 * 3 + 3) - 0.5) * hh * 0.5,
+            )
+        };
+    }
+    let t = frac * STROLL_STAGES as f32;
+    let stage = (t as usize).min(STROLL_STAGES - 1);
+    let local = t - stage as f32;
+    let (a, b) = (points[stage], points[stage + 1]);
+    let e = if local < STROLL_WALK {
+        let x = local / STROLL_WALK;
+        x * x * (3.0 - 2.0 * x)
+    } else {
+        1.0
+    };
+    let moving = local < STROLL_WALK && (b - a).length() > 1.0;
+    // Blickrichtung: laufende Etappe, sonst die letzte mit Bewegung, sonst die nächste
+    let facing = |k: usize| {
+        let dx = points[k + 1].x - points[k].x;
+        (dx.abs() > 0.5).then_some(dx > 0.0)
+    };
+    let right = facing(stage)
+        .or_else(|| (0..stage).rev().find_map(facing))
+        .or_else(|| (stage + 1..STROLL_STAGES).find_map(facing));
+    Stroll {
+        pos: a + (b - a) * e,
+        moving,
+        travelled: (b - a).length() * e,
+        right,
+    }
+}
+
+/// Wie `tex_quad`, aber mit eigener Farbe je Ecke (weiche Übergänge).
+fn tex_quad_c(mesh: &mut Mesh, p: [Pos2; 4], uv: [Pos2; 4], c: [Color32; 4]) {
+    let i = mesh.vertices.len() as u32;
+    for k in 0..4 {
+        mesh.vertices.push(egui::epaint::Vertex {
+            pos: p[k],
+            uv: uv[k],
+            color: c[k],
+        });
+    }
+    mesh.add_triangle(i, i + 1, i + 2);
+    mesh.add_triangle(i, i + 2, i + 3);
+}
+
+/// Deckende Farbe heller oder dunkler machen.
+fn brighten(c: Color32, f: f32) -> Color32 {
+    if f == 1.0 {
+        return c;
+    }
+    let k = |v: u8| (v as f32 * f).clamp(0.0, 255.0) as u8;
+    Color32::from_rgba_premultiplied(k(c.r()), k(c.g()), k(c.b()), c.a())
 }
 
 fn tex_rect(mesh: &mut Mesh, r: Rect, e: &Entry, c: Color32) {
@@ -611,17 +899,15 @@ fn draw_iso_gfx(
     let lit = night_tint(Color32::WHITE, light);
     let mut mesh = Mesh::with_texture(atlas.texture.id());
     let mut hovered = None;
-    let height_of = |x: i32, y: i32| -> f32 {
-        if x < 0 || y < 0 || x >= w as i32 || y >= h as i32 {
-            0.0
-        } else {
-            world.tile(x as u32, y as u32).elevation
-        }
-    };
+    // Mitte eines Feldes: im weichen Gelände auf der mittleren Eckhöhe
     let center_of = |i: usize| -> Pos2 {
         let (x, y) = world.xy(i);
-        origin + iso_center(x, y, w, h, z).to_vec2()
-            - Vec2::new(0.0, iso_lift(world.tiles[i].elevation, z))
+        let lift = if smooth() {
+            corners(world, x, y).iter().sum::<f32>() / 4.0
+        } else {
+            world.tiles[i].elevation
+        };
+        origin + iso_center(x, y, w, h, z).to_vec2() - Vec2::new(0.0, iso_lift(lift, z))
     };
     // Zoomstufen (gestaltung.md 4.3): im Überblick und bei schneller Zeit
     // keine Einzeltiere, sondern Spuren, wo Tiere leben.
@@ -741,13 +1027,11 @@ fn draw_iso_gfx(
         tex_quad(mesh, p, [white; 4], c);
     };
 
-    let (fx1, fy1) = world_step(1, 0);
-    let (fx2, fy2) = world_step(0, 1);
+    let tile_light = tile_lights(world);
     for (x, y) in back_to_front(w, h) {
         {
             let i = world.idx(x, y);
             let t = &world.tiles[i];
-            let e = t.elevation;
             let c = center_of(i);
             if c.x < rect.left() - hw * 2.0
                 || c.x > rect.right() + hw * 2.0
@@ -758,28 +1042,63 @@ fn draw_iso_gfx(
             }
             let ground = ap::ground(world, i);
             let variant = (nig_core::rng::hash2(x as i32, y as i32, world.seed) % 4) as u32;
-            let n = Pos2::new(c.x, c.y - hh);
-            let east = Pos2::new(c.x + hw, c.y);
-            let south = Pos2::new(c.x, c.y + hh);
-            let west = Pos2::new(c.x - hw, c.y);
+            // Rautenecken auf ihrer eigenen Höhe (im Klötzchen-Gelände alle gleich)
+            let shape = tile_shape(world, x, y, origin, z);
+            let ch = shape.heights;
+            let [n, east, south, west] = shape.pts;
+            // Fußpunkt im Hang: Höhe des Bodens an dieser Stelle der Raute
+            // gegenüber der Feldmitte (Bildpunkte nach oben)
+            let mid = ch.iter().sum::<f32>() / 4.0;
+            let slope = |u: f32, v: f32| {
+                Vec2::new(0.0, iso_lift(ground_at(ch, u, v), z) - iso_lift(mid, z))
+            };
+            // Licht und Böden je Ecke (weiches Gelände), sonst einheitlich
+            let mix = smooth().then(|| blend(world, x, y, &tile_light));
+            let corner_light = mix.as_ref().map_or([1.0; 4], |m| m.light);
+            // Bodenbild auf die (geneigte) Raute legen, Deckkraft je Ecke
+            let surf_a = |mesh: &mut Mesh, e: &Entry, col: Color32, alpha: [f32; 4]| {
+                // Bildrand nicht abtasten: dort liegen durchsichtige Ecken der
+                // Rautenbilder, die sonst als gepunktete Fugen durchscheinen
+                let r = e.uv.shrink2(e.uv.size() * 0.012);
+                let cols: [Color32; 4] =
+                    std::array::from_fn(|k| with_alpha(brighten(col, corner_light[k]), alpha[k]));
+                tex_quad_c(
+                    mesh,
+                    [n, east, south, west],
+                    [
+                        Pos2::new(r.center().x, r.top()),
+                        Pos2::new(r.right(), r.center().y),
+                        Pos2::new(r.center().x, r.bottom()),
+                        Pos2::new(r.left(), r.center().y),
+                    ],
+                    cols,
+                );
+            };
+            let surf = |mesh: &mut Mesh, e: &Entry, col: Color32| {
+                // `col` kann schon durchsichtig sein (vormultipliziert)
+                let a = col.a() as f32 / 255.0;
+                let opaque = if a > 0.0 {
+                    Color32::from_rgb(
+                        (col.r() as f32 / a).min(255.0) as u8,
+                        (col.g() as f32 / a).min(255.0) as u8,
+                        (col.b() as f32 / a).min(255.0) as u8,
+                    )
+                } else {
+                    col
+                };
+                surf_a(mesh, e, opaque, [a; 4]);
+            };
+            let walls = [
+                (shape.walls[0].0, shape.walls[0].1, east, south, 0.72),
+                (shape.walls[1].0, shape.walls[1].1, south, west, 0.56),
+            ];
 
-            // Seitenwände, in Streifen von 32 Bildpunkten gekachelt
+            // Seitenwände, in Streifen von 32 Bildpunkten gekachelt; im weichen
+            // Gelände nur noch an Klippen
             let wall = atlas.tile(ground.wall_id(), 0);
-            for (drop, a, b, f) in [
-                (
-                    iso_lift(e, z) - iso_lift(height_of(x as i32 + fx1, y as i32 + fy1), z),
-                    east,
-                    south,
-                    0.72,
-                ),
-                (
-                    iso_lift(e, z) - iso_lift(height_of(x as i32 + fx2, y as i32 + fy2), z),
-                    south,
-                    west,
-                    0.56,
-                ),
-            ] {
-                if drop <= 0.0 {
+            for (da, db, a, b, f) in walls {
+                let drop = da.max(db);
+                if drop < 0.5 {
                     continue;
                 }
                 let col = shade(lit, f);
@@ -791,10 +1110,11 @@ fn draw_iso_gfx(
                             let bottom = (top + seg).min(drop);
                             let v0 = we.uv.top();
                             let v1 = v0 + (we.uv.bottom() - v0) * ((bottom - top) / seg);
-                            let (dt, db) = (Vec2::new(0.0, top), Vec2::new(0.0, bottom));
+                            let ya = (Vec2::new(0.0, top.min(da)), Vec2::new(0.0, bottom.min(da)));
+                            let yb = (Vec2::new(0.0, top.min(db)), Vec2::new(0.0, bottom.min(db)));
                             tex_quad(
                                 &mut mesh,
-                                [a + dt, b + dt, b + db, a + db],
+                                [a + ya.0, b + yb.0, b + yb.1, a + ya.1],
                                 [
                                     Pos2::new(we.uv.left(), v0),
                                     Pos2::new(we.uv.right(), v0),
@@ -808,16 +1128,26 @@ fn draw_iso_gfx(
                     }
                     _ => {
                         let base = night_tint(shade(tile_color(world, i, Layer::Nature), f), light);
-                        let d = Vec2::new(0.0, drop);
-                        solid(&mut mesh, [a, b, b + d, a + d], base);
+                        solid(
+                            &mut mesh,
+                            [a, b, b + Vec2::new(0.0, db), a + Vec2::new(0.0, da)],
+                            base,
+                        );
                     }
                 }
             }
 
             // Wasser über Geländestufen (16.9): Streifen auf der vorderen Wand
             for d in ap::stream_drops_turned(world, i, rot()) {
-                let (tx, ty) = world.xy(d.to as usize);
-                let drop = iso_lift(e, z) - iso_lift(height_of(tx as i32, ty as i32), z);
+                // Fallhöhe = Wand an dieser Stelle
+                let drop = match d.side {
+                    "right" => (walls[0].0 + walls[0].1) * 0.5,
+                    "left" => (walls[1].0 + walls[1].1) * 0.5,
+                    _ => walls[0].1.max(walls[1].0),
+                };
+                if drop < 1.0 {
+                    continue;
+                }
                 let (m, k) = match d.side {
                     "right" => (east + (south - east) * 0.5, -0.5),
                     "left" => (south + (west - south) * 0.5, 0.5),
@@ -829,8 +1159,6 @@ fn draw_iso_gfx(
             }
 
             // Boden und Überlagerungen
-            let top_rect =
-                Rect::from_min_max(Pos2::new(c.x - hw, c.y - hh), Pos2::new(c.x + hw, c.y + hh));
             // Wasser darf animiert sein: `water_<art>_<variante>_f0…f3`
             // (langsam, 4 × 500 ms, nur bei 1 Std/s); sonst das Standbild.
             let animated = ground.is_water().then(|| {
@@ -848,16 +1176,38 @@ fn draw_iso_gfx(
                 .flatten()
                 .or_else(|| atlas.tile(ground.asset_id(), variant))
             {
-                Some(ge) => tex_rect(&mut mesh, top_rect, ge, lit),
+                Some(ge) => surf(&mut mesh, ge, lit),
                 None => solid(
                     &mut mesh,
                     [n, east, south, west],
                     night_tint(tile_color(world, i, Layer::Nature), light),
                 ),
             }
-            for o in ap::overlays(t) {
-                if let Some(oe) = atlas.tile(o.id, variant) {
-                    tex_rect(&mut mesh, top_rect, oe, with_alpha(lit, o.alpha));
+            if let Some(m) = &mix {
+                // Andere Böden der Nachbarn laufen über die Ecken herein
+                for (g, other) in relief::GROUNDS.iter().enumerate() {
+                    let a = m.ground[g];
+                    if *other == ground || a.iter().all(|&v| v < 0.02) {
+                        continue;
+                    }
+                    if let Some(ge) = atlas.tile(other.asset_id(), variant) {
+                        surf_a(&mut mesh, ge, lit, a);
+                    }
+                }
+                for (o, id) in relief::OVERLAYS.iter().enumerate() {
+                    let a = m.overlay[o];
+                    if a.iter().all(|&v| v < 0.03) {
+                        continue;
+                    }
+                    if let Some(oe) = atlas.tile(id, variant) {
+                        surf_a(&mut mesh, oe, lit, a);
+                    }
+                }
+            } else {
+                for o in ap::overlays(t) {
+                    if let Some(oe) = atlas.tile(o.id, variant) {
+                        surf(&mut mesh, oe, with_alpha(lit, o.alpha));
+                    }
                 }
             }
             if let Some((stage, crop)) = garden_at[i] {
@@ -866,7 +1216,7 @@ fn draw_iso_gfx(
                     .tile(&format!("garden_{crop}_{stage}"), variant)
                     .or_else(|| atlas.tile(&format!("garden_{stage}"), variant))
                 {
-                    Some(ge) => tex_rect(&mut mesh, top_rect, ge, lit),
+                    Some(ge) => surf(&mut mesh, ge, lit),
                     None => garden_placeholder(&mut mesh, white, c, hw, hh, stage, light),
                 }
             }
@@ -874,9 +1224,7 @@ fn draw_iso_gfx(
                 // Glutsaum (Codex, Gruppe E): Bodenüberlagerung, 4 Bilder à 200 ms
                 let glow = atlas.get(&format!("fire_ground_0_f{}", fire_frame(&g, i, 0)));
                 match glow {
-                    Some(ge) => {
-                        tex_rect(&mut mesh, top_rect, ge, with_alpha(lit, 0.6 + 0.4 * t.fire))
-                    }
+                    Some(ge) => surf(&mut mesh, ge, with_alpha(lit, 0.6 + 0.4 * t.fire)),
                     None => solid(
                         &mut mesh,
                         [n, east, south, west],
@@ -901,7 +1249,7 @@ fn draw_iso_gfx(
                         continue;
                     }
                     match entries[variant as usize] {
-                        Some(te) => tex_rect(&mut mesh, top_rect, te, with_alpha(lit, d)),
+                        Some(te) => surf(&mut mesh, te, with_alpha(lit, d)),
                         // Platzhalter, bis es die Spurenbilder gibt: Hauch
                         // der Kartenfarbe
                         None => solid(
@@ -919,12 +1267,12 @@ fn draw_iso_gfx(
                 let state = if piece.wet { "wet" } else { "dry" };
                 let base = format!("stream_{state}_{}", piece.size);
                 if let Some(ce) = atlas.get(&format!("{base}_c")) {
-                    tex_rect(&mut mesh, top_rect, ce, lit);
+                    surf(&mut mesh, ce, lit);
                     for &d in &piece.dirs {
                         if let Some(de) =
                             atlas.get(&format!("{base}_{}", ap::STREAM_DIRS[view_dir(d)]))
                         {
-                            tex_rect(&mut mesh, top_rect, de, lit);
+                            surf(&mut mesh, de, lit);
                         }
                     }
                 } else {
@@ -1030,7 +1378,7 @@ fn draw_iso_gfx(
                         let Some(name) = name else {
                             continue;
                         };
-                        let foot = c + Vec2::new(p.u * hw, p.v * hh);
+                        let foot = c + Vec2::new(p.u * hw, p.v * hh) - slope(p.u, p.v);
                         // Weltmaß (4.2) – Dateiauflösung und Detailstufe
                         // wählt der Atlas.
                         let width = display_width(atlas, &name, plant_width(p.id));
@@ -1039,34 +1387,60 @@ fn draw_iso_gfx(
                         }
                     }
                     Thing::Animal(a) => {
-                        // Bei schneller Zeit kein Laufen: stehen bzw. ruhen (15.5)
-                        let (state, frames, ms) = match (a.state, g.animate) {
-                            ("rest", _) => ("rest", 1, 1000.0),
-                            ("walk", true) => ("walk", 4, 200.0),
-                            ("run", true) => ("run", 4, 100.0),
-                            _ => ("graze", 2, 600.0),
-                        };
-                        let frame = if g.animate {
-                            ((g.time_s * 1000.0 / ms) as u64 % frames) as u32
-                        } else {
-                            0
-                        };
-                        let Some(name) = atlas.animal_name(a.id, a.variant, state, a.dir, frame)
-                        else {
-                            continue;
-                        };
-                        let mut foot = c + Vec2::new(a.pos.0 * hw, a.pos.1 * hh);
-                        if g.animate && a.prev_tile != a.tile {
-                            let from = center_of(a.prev_tile as usize)
-                                + Vec2::new(a.pos.0 * hw, a.pos.1 * hh);
-                            foot = from + (foot - from) * g.day_frac;
-                        }
                         // Alle Bilder einer Art messen sich am ersten
                         // Fressbild, damit sie gleich groß erscheinen (15.3).
                         let reference = atlas
                             .animal_name(a.id, a.variant, "graze", a.dir, 0)
-                            .unwrap_or_else(|| name.clone());
+                            .unwrap_or_default();
                         let width = display_width(atlas, &reference, animal_width(a.id));
+                        let here =
+                            c + Vec2::new(a.pos.0 * hw, a.pos.1 * hh) - slope(a.pos.0, a.pos.1);
+                        // Bei schneller Zeit kein Laufen: stehen bzw. ruhen (15.5).
+                        // Bei 1 Std/s gehen Tiere in Etappen mit Fresspausen; die
+                        // Beine bewegen sich nur beim Gehen, passend zur Strecke.
+                        let (foot, state, frame, right) = if !g.animate || a.state == "rest" {
+                            let state = if a.state == "rest" { "rest" } else { "graze" };
+                            let frame = if g.animate && state == "graze" {
+                                ((g.time_s * 1000.0 / 600.0) as u64 % 2) as u32
+                            } else {
+                                0
+                            };
+                            (here, state, frame, a.dir == "r")
+                        } else {
+                            let from = if a.prev_tile != a.tile {
+                                let (px, py) = world.xy(a.prev_tile as usize);
+                                let s = tile_shape(world, px, py, origin, z);
+                                let off = ground_at(s.heights, a.prev_pos.0, a.prev_pos.1)
+                                    - s.heights.iter().sum::<f32>() / 4.0;
+                                s.c + Vec2::new(a.prev_pos.0 * hw, a.prev_pos.1 * hh)
+                                    - Vec2::new(0.0, iso_lift(off.max(0.0), z))
+                            } else {
+                                here
+                            };
+                            let run = a.state == "run";
+                            let seed = (a.key as u64) << 32 ^ g.day ^ (a.tile as u64) << 12;
+                            let m = wander(seed, from, here, g.day_frac, run, hw, hh);
+                            let stride = width * scale * if run { 0.45 } else { 0.22 };
+                            let walk_frame = ((m.travelled / stride.max(1.0)) as u64 % 4) as u32;
+                            let right = m.right.unwrap_or(a.dir == "r");
+                            if run {
+                                (m.pos, "run", walk_frame, right)
+                            } else if m.moving {
+                                (m.pos, "walk", walk_frame, right)
+                            } else {
+                                let f =
+                                    ((g.time_s * 1000.0 / 600.0 + a.key as f64) as u64 % 2) as u32;
+                                (m.pos, "graze", f, right)
+                            }
+                        };
+                        let dir = if right { "r" } else { "l" };
+                        let Some(name) = atlas.animal_name(a.id, a.variant, state, dir, frame)
+                        else {
+                            continue;
+                        };
+                        let reference = atlas
+                            .animal_name(a.id, a.variant, "graze", dir, 0)
+                            .unwrap_or_else(|| name.clone());
                         // Aus einem anderen Bildsatz (alt neben neu): eigenes Maß
                         let own = display_width(atlas, &name, animal_width(a.id));
                         let tint = shade(lit, 1.0 - 0.25 * a.weakness);
@@ -1241,7 +1615,7 @@ fn draw_iso_gfx(
                             }
                             Some(h) => (cs.hut_pos[h], format!("camp_hut_{}", h % 2), 16.0),
                         };
-                        let foot = c + Vec2::new(pos.0 * hw, pos.1 * hh);
+                        let foot = c + Vec2::new(pos.0 * hw, pos.1 * hh) - slope(pos.0, pos.1);
                         let width = display_width(atlas, &name, table);
                         match atlas.pick(&name, &name, width, scale) {
                             Some(pk) => tex_rect(&mut mesh, pk.rect(foot), &pk.entry, tint),
@@ -1264,7 +1638,7 @@ fn draw_iso_gfx(
                         let Some(name) = carcass_name(id, k) else {
                             continue;
                         };
-                        let foot = c + Vec2::new(u * hw, v * hh);
+                        let foot = c + Vec2::new(u * hw, v * hh) - slope(u, v);
                         let width = display_width(atlas, &name, animal_width(id));
                         if let Some(pk) = atlas.pick(&name, &name, width, scale) {
                             tex_rect(&mut mesh, pk.rect(foot), &pk.entry, lit);
@@ -1290,7 +1664,7 @@ fn draw_iso_gfx(
     if z <= 2.0 {
         for isl in named_islands(world) {
             let (x, y) = world.xy(isl.center as usize);
-            let e = world.tiles[isl.center as usize].elevation;
+            let e = surface_m(world, isl.center as usize);
             let p = origin + iso_center(x, y, w, h, z).to_vec2() - Vec2::new(0.0, iso_lift(e, z));
             island_label(painter, p, &isl.name);
         }
@@ -1305,7 +1679,7 @@ fn draw_iso_gfx(
                 .filter_map(|id| sim.people.camps.iter().find(|c| c.id == *id))
                 .map(|c| {
                     let (x, y) = world.xy(c.tile as usize);
-                    let e = world.tiles[c.tile as usize].elevation;
+                    let e = surface_m(world, c.tile as usize);
                     origin + iso_center(x, y, w, h, z).to_vec2() - Vec2::new(0.0, iso_lift(e, z))
                 })
                 .collect();
@@ -1696,7 +2070,7 @@ fn draw_person_markers(
     let mut mesh = marker.map(|(a, _)| Mesh::with_texture(a.texture.id()));
     for p in persons {
         let (x, y) = world.xy(p.tile as usize);
-        let e = world.tiles[p.tile as usize].elevation;
+        let e = surface_m(world, p.tile as usize);
         let c = origin + iso_center(x, y, w, h, z).to_vec2() - Vec2::new(0.0, iso_lift(e, z))
             + Vec2::new(p.pos.0, p.pos.1) * 4.0;
         if let (Some((_, me)), Some(mesh)) = (marker, mesh.as_mut()) {
@@ -1799,6 +2173,9 @@ pub fn draw(
 
     // Blickrichtung: Q/E drehen die isometrische Ansicht um eine Vierteldrehung
     set_rotation(cam.rotation);
+    if smooth() {
+        relief::refresh(&sim.world);
+    }
     if mode == ViewMode::Iso {
         let typing = ui.ctx().memory(|m| m.focused().is_some());
         let (left, right) =
@@ -1809,6 +2186,10 @@ pub fn draw(
         }
         if right {
             rotate_camera(cam, &sim.world, 1);
+        }
+        // G schaltet zwischen weichem Gelände und Klötzchen um
+        if !typing && ui.input(|i| i.key_pressed(egui::Key::G)) {
+            set_smooth(!smooth());
         }
     }
 
@@ -1861,13 +2242,6 @@ pub fn draw(
         ViewMode::Iso => {
             let z = cam.zoom;
             let (hw, hh) = (ISO_TILE_W * 0.5 * z, ISO_TILE_H * 0.5 * z);
-            let height_of = |x: i32, y: i32| -> f32 {
-                if x < 0 || y < 0 || x >= w as i32 || y >= h as i32 {
-                    0.0
-                } else {
-                    world.tile(x as u32, y as u32).elevation
-                }
-            };
             if let Some(g) = gfx.filter(|_| layer == Layer::Nature) {
                 hovered = draw_iso_gfx(
                     &painter,
@@ -1884,14 +2258,11 @@ pub fn draw(
             } else {
                 mesh.reserve_vertices((w * h * 12) as usize);
                 // Von hinten nach vorne zeichnen (Maleralgorithmus)
-                let (fx1, fy1) = world_step(1, 0);
-                let (fx2, fy2) = world_step(0, 1);
                 for (x, y) in back_to_front(w, h) {
                     {
                         let i = world.idx(x, y);
-                        let e = world.tiles[i].elevation;
-                        let c = origin + iso_center(x, y, w, h, z).to_vec2()
-                            - Vec2::new(0.0, iso_lift(e, z));
+                        let shape = tile_shape(world, x, y, origin, z);
+                        let c = shape.c;
                         if c.x < rect.left() - hw * 2.0
                             || c.x > rect.right() + hw * 2.0
                             || c.y < rect.top() - 200.0
@@ -1900,30 +2271,19 @@ pub fn draw(
                             continue;
                         }
                         let col = night_tint(rabbit_tint(i, tile_color(world, i, layer)), light);
-                        let n = Pos2::new(c.x, c.y - hh);
-                        let east = Pos2::new(c.x + hw, c.y);
-                        let south = Pos2::new(c.x, c.y + hh);
-                        let west = Pos2::new(c.x - hw, c.y);
+                        let [n, east, south, west] = shape.pts;
                         // Seitenwände zu tieferen Nachbarn vorne
-                        let drop_r =
-                            iso_lift(e, z) - iso_lift(height_of(x as i32 + fx1, y as i32 + fy1), z);
-                        if drop_r > 0.0 {
-                            let d = Vec2::new(0.0, drop_r);
-                            quad(
-                                &mut mesh,
-                                [east, south, south + d, east + d],
-                                shade(col, 0.72),
-                            );
-                        }
-                        let drop_l =
-                            iso_lift(e, z) - iso_lift(height_of(x as i32 + fx2, y as i32 + fy2), z);
-                        if drop_l > 0.0 {
-                            let d = Vec2::new(0.0, drop_l);
-                            quad(
-                                &mut mesh,
-                                [south, west, west + d, south + d],
-                                shade(col, 0.56),
-                            );
+                        for ((da, db), a, b, f) in [
+                            (shape.walls[0], east, south, 0.72),
+                            (shape.walls[1], south, west, 0.56),
+                        ] {
+                            if da.max(db) > 0.5 {
+                                quad(
+                                    &mut mesh,
+                                    [a, b, b + Vec2::new(0.0, db), a + Vec2::new(0.0, da)],
+                                    shade(col, f),
+                                );
+                            }
                         }
                         quad(&mut mesh, [n, east, south, west], col);
 
@@ -1973,7 +2333,7 @@ pub fn draw(
 
                 for a in &animals {
                     let (x, y) = world.xy(a.tile as usize);
-                    let e = world.tiles[a.tile as usize].elevation;
+                    let e = surface_m(world, a.tile as usize);
                     let c = origin + iso_center(x, y, w, h, z).to_vec2()
                         - Vec2::new(0.0, iso_lift(e, z))
                         + Vec2::new(a.pos.0 * hw, a.pos.1 * hh);
@@ -1985,7 +2345,7 @@ pub fn draw(
                 }
                 for p in nig_core::appearance::person_sprites(&sim.people, world) {
                     let (x, y) = world.xy(p.tile as usize);
-                    let e = world.tiles[p.tile as usize].elevation;
+                    let e = surface_m(world, p.tile as usize);
                     let c = origin + iso_center(x, y, w, h, z).to_vec2()
                         - Vec2::new(0.0, iso_lift(e, z))
                         + Vec2::new(p.pos.0 * hw, p.pos.1 * hh);
@@ -2004,20 +2364,12 @@ pub fn draw(
 
             let outline = |i: usize, color: Color32| {
                 let (x, y) = world.xy(i);
-                let e = world.tiles[i].elevation;
-                let c =
-                    origin + iso_center(x, y, w, h, z).to_vec2() - Vec2::new(0.0, iso_lift(e, z));
-                let pts = vec![
-                    Pos2::new(c.x, c.y - hh),
-                    Pos2::new(c.x + hw, c.y),
-                    Pos2::new(c.x, c.y + hh),
-                    Pos2::new(c.x - hw, c.y),
-                ];
+                let pts = tile_shape(world, x, y, origin, z).pts.to_vec();
                 painter.add(Shape::closed_line(pts, Stroke::new(1.5, color)));
             };
             for s in &world.springs {
                 let i = world.idx(s.x, s.y);
-                let e = world.tiles[i].elevation;
+                let e = surface_m(world, i);
                 let c = origin + iso_center(s.x, s.y, w, h, z).to_vec2()
                     - Vec2::new(0.0, iso_lift(e, z));
                 let col = if s.dry {
@@ -2225,6 +2577,89 @@ mod tests {
     }
 
     /// Vier Vierteldrehungen führen zur Ausgangsansicht zurück.
+    #[test]
+    fn smooth_corners_meet_their_neighbors() {
+        let _guard = TURN.lock().unwrap();
+        let sim = nig_core::Simulation::with_size(7, 48, 48);
+        let world = &sim.world;
+        set_smooth(true);
+        relief::refresh(world);
+        for turn in 0..4 {
+            set_rotation(turn);
+            let (rx, ry) = world_step(1, 0);
+            for y in 1..47u32 {
+                for x in 1..47u32 {
+                    let (nx, ny) = ((x as i32 + rx) as u32, (y as i32 + ry) as u32);
+                    let (a, b) = (world.idx(x, y), world.idx(nx, ny));
+                    if world.tiles[a].is_ocean() || world.tiles[b].is_ocean() {
+                        continue;
+                    }
+                    // rechte Kante: meine Ecken rechts/unten = Nachbars oben/links,
+                    // wo am Gitterpunkt keine Klippe liegt
+                    let mine = corners(world, x, y);
+                    let theirs = corners(world, nx, ny);
+                    for (k, j, du, dv) in [(1, 0, 1, 0), (2, 3, 1, 1)] {
+                        let (gx, gy) = grid_point(x, y, du, dv);
+                        if relief::with(world, |r| r.cliff_at(gx, gy)) {
+                            continue;
+                        }
+                        assert!((mine[k] - theirs[j]).abs() < 1e-3, "{x},{y} turn {turn}");
+                    }
+                }
+            }
+        }
+        set_rotation(0);
+    }
+
+    #[test]
+    fn beaches_reach_the_sea_and_soil_never_walls() {
+        let sim =
+            nig_core::Simulation::with_shape(2024, 96, 96, nig_core::world::Shape::Archipelago);
+        let r = relief::Relief::build(&sim.world);
+        let w = &sim.world;
+        let mut beach = 0;
+        for i in 0..w.tiles.len() {
+            let (x, y) = w.xy(i);
+            for j in w.neighbors(i) {
+                let (ti, tj) = (&w.tiles[i], &w.tiles[j]);
+                // Erde gegen Erde: nie eine Wand
+                if !ti.is_ocean()
+                    && !tj.is_ocean()
+                    && w.terrain(i) != Terrain::Mountain
+                    && w.terrain(j) != Terrain::Mountain
+                {
+                    assert!(!r.cliff(i, j));
+                }
+                // flaches Land am Meer: Ecke auf Meereshöhe
+                if !ti.is_ocean() && tj.is_ocean() && ti.elevation < 8.0 {
+                    let (jx, jy) = w.xy(j);
+                    if jx.abs_diff(x) > 1 || jy.abs_diff(y) > 1 {
+                        continue;
+                    }
+                    let gx = x.max(jx) as i32;
+                    let gy = y.max(jy) as i32;
+                    // ohne Steilküste an dieser Ecke
+                    if r.cliff_at(gx, gy) {
+                        continue;
+                    }
+                    assert_eq!(r.corner(i, gx, gy).height, 0.0);
+                    beach += 1;
+                }
+            }
+        }
+        assert!(beach > 0);
+    }
+
+    #[test]
+    fn ground_at_hits_the_corners() {
+        let h = [1.0, 2.0, 3.0, 4.0];
+        assert_eq!(ground_at(h, 0.0, -1.0), 1.0);
+        assert_eq!(ground_at(h, 1.0, 0.0), 2.0);
+        assert_eq!(ground_at(h, 0.0, 1.0), 3.0);
+        assert_eq!(ground_at(h, -1.0, 0.0), 4.0);
+        assert_eq!(ground_at(h, 0.0, 0.0), 2.5);
+    }
+
     #[test]
     fn four_turns_return_home() {
         let _guard = TURN.lock().unwrap();

@@ -501,6 +501,10 @@ pub struct AnimalSprite {
     pub prev_tile: u32,
     /// Fußpunkt in der Raute (−1…1 wie bei [`positions`]).
     pub pos: (f32, f32),
+    /// Fußpunkt von gestern in `prev_tile` (für lückenloses Gleiten).
+    pub prev_pos: (f32, f32),
+    /// Fester Schlüssel des Tiers (für Bewegungsmuster im Beobachter).
+    pub key: u32,
     /// Verkleinerung: junge Wölfe und Füchse 0,75, sonst 1.
     pub scale: f32,
     /// Schwäche 0…1 (Renderer entsättigt um bis zu 25 %).
@@ -563,6 +567,8 @@ pub fn animal_sprites(animals: &Animals, world: &World) -> Vec<AnimalSprite> {
             tile: x.tile,
             prev_tile: x.prev_tile,
             pos: animal_pos(x.id, x.tile, world.seed),
+            prev_pos: animal_pos(x.id, x.prev_tile, world.seed),
+            key: x.id,
             scale,
             weakness: clamp01((0.4 - x.energy) / 0.4),
         });
@@ -583,6 +589,8 @@ pub fn animal_sprites(animals: &Animals, world: &World) -> Vec<AnimalSprite> {
                 tile: i as u32,
                 prev_tile: i as u32,
                 pos,
+                prev_pos: pos,
+                key: h as u32,
                 scale: 1.0,
                 weakness: 0.0,
             });
